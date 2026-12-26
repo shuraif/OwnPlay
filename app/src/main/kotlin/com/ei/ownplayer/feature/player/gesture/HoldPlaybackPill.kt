@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,8 +51,7 @@ fun HoldPlaybackPill(
             modifier = Modifier
                 .clip(RoundedCornerShape(40.dp))
                 .background(Surface1.copy(alpha = 0.92f))
-                .widthIn(max = 800.dp)
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .semantics { contentDescription = directionLabel },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -65,21 +63,21 @@ fun HoldPlaybackPill(
             ) {
                 speedOptions.forEach { option ->
                     val selected = option == speed
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             text = stringResource(R.string.player_hold_speed_option, option.toSpeedText()),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             color = if (selected) Accent else OnBlack,
                         )
                         Box(
                             Modifier
-                                .size(6.dp)
+                                .size(5.dp)
                                 .background(if (selected) Accent else OnBlack.copy(alpha = 0.35f), CircleShape),
                         )
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = if (direction == PlaybackDirection.REWIND) Icons.Filled.FastRewind else Icons.Filled.FastForward,
                     contentDescription = null,

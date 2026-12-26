@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -330,7 +332,7 @@ fun PlayerScreen(
             PlayerControls(state, onAction, onBack)
         }
 
-        if (!state.inPip) Indicators(state, onAction)
+        if (!state.inPip) Indicators(state, onAction, viewSize.height)
 
         state.error?.let { error ->
             Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -487,12 +489,16 @@ private fun pinch(state: PlayerUiState, view: IntSize, d: PinchDelta): ZoomValue
 }
 
 @Composable
-private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -> Unit, viewHeightPx: Int) {
     state.heldPlayback?.let { held ->
+        val topOffset = with(LocalDensity.current) { (viewHeightPx * 0.2f).toDp() }
         HoldPlaybackPill(
             direction = held.direction,
             speed = held.speed,
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topOffset)
+                .fillMaxWidth(0.5f),
         )
     }
     state.levelIndicator?.let { indicator ->
