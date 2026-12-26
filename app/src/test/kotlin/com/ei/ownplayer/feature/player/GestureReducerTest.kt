@@ -5,6 +5,8 @@ import com.ei.ownplayer.feature.player.gesture.GestureEffect
 import com.ei.ownplayer.feature.player.gesture.GestureEvent
 import com.ei.ownplayer.feature.player.gesture.GestureReducer
 import com.ei.ownplayer.feature.player.gesture.GestureState
+import com.ei.ownplayer.feature.player.gesture.HOLD_PLAYBACK_SPEEDS
+import com.ei.ownplayer.feature.player.gesture.PlaybackDirection
 import com.ei.ownplayer.feature.player.gesture.Point
 import com.ei.ownplayer.playback.VolumeMath
 import org.junit.Assert.assertEquals
@@ -75,6 +77,38 @@ class GestureReducerTest {
         val t = step(pendingAt(400f), GestureEvent.Move(Point(600f, 510f)))
         assertEquals(GestureState.Horizontal, t.state)
         assertNull(t.effect)
+    }
+
+    @Test fun `long press starts temporary rewind or fast forward at 1_5x`() {
+        val left = step(pendingAt(400f), GestureEvent.LongPress)
+        assertEquals(
+            GestureEffect.HoldPlaybackChanged(PlaybackDirection.REWIND, 1.5f),
+            left.effect,
+        )
+        assertEquals(
+            GestureEffect.HoldPlaybackChanged(PlaybackDirection.FORWARD, 1.5f),
+            step(pendingAt(1600f), GestureEvent.LongPress).effect,
+        )
+    }
+
+    @Test fun `horizontal movement during a hold selects and clamps speed options`() {
+        val held = step(pendingAt(400f), GestureEvent.LongPress).state
+        assertEquals(2f, (step(held, GestureEvent.Move(Point(448f, 500f))).effect as GestureEffect.HoldPlaybackChanged).speed, 0f)
+        assertEquals(1f, (step(held, GestureEvent.Move(Point(352f, 500f))).effect as GestureEffect.HoldPlaybackChanged).speed, 0f)
+        assertEquals(
+            HOLD_PLAYBACK_SPEEDS.last(),
+            (step(held, GestureEvent.Move(Point(2000f, 500f))).effect as GestureEffect.HoldPlaybackChanged).speed,
+            0f,
+        )
+    }
+
+    @Test fun `release or pinch ends temporary playback`() {
+        val held = step(pendingAt(400f), GestureEvent.LongPress).state
+        assertEquals(GestureEffect.HoldPlaybackEnded, step(held, GestureEvent.AllUp).effect)
+        assertEquals(
+            listOf(GestureEffect.HoldPlaybackEnded, GestureEffect.ZoomStarted),
+            step(held, GestureEvent.SecondPointerDown).effects,
+        )
     }
 
     @Test fun `diagonal drag within 1_2 ratio goes vertical`() {

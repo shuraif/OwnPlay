@@ -1,5 +1,6 @@
 package com.ei.ownplayer.feature.player.gesture
 
+import android.os.SystemClock
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -23,14 +24,17 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 private val TouchSlop = 8.dp
 private val EdgeDeadZone = 24.dp
 private val DoubleTapSlop = 100.dp
+private val HoldSpeedStep = 48.dp
+private const val HOLD_PLAYBACK_LONG_PRESS_MS = 450L
 
 /** Inputs the overlay reads at the moment a finger goes down. */
 class GestureInputs(
@@ -38,6 +42,7 @@ class GestureInputs(
     val volume: () -> Float,
     val position: () -> Long,
     val duration: () -> Long,
+    val isPlaying: () -> Boolean,
     /** 1 for 0–100%, 2 when the volume boost to 200% is available. */
     val volumeMax: () -> Float,
 )
@@ -48,7 +53,7 @@ data class PinchDelta(val zoom: Float, val centroid: Offset, val pan: Offset)
 /**
  * Gesture layer over the video. A single `pointerInput` runs the axis-locked state machine in
  * [GestureReducer] (CLAUDE.md §5.2.1): single and double taps (§5.2.5), brightness/volume swipes (§5.2.2–3),
- * horizontal scrub (§5.2.4), and pinch-zoom / pan (§5.2.6).
+ * horizontal scrub (§5.2.4), hold-to-rewind / fast-forward, and pinch-zoom / pan (§5.2.6).
  */
 @Composable
 fun GestureOverlay(
@@ -103,7 +108,13 @@ fun GestureOverlay(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val read = currentInputs
-                    val config = GestureConfig(size.width.toFloat(), size.height.toFloat(), slopPx, read.volumeMax())
+                    val config = GestureConfig(
+                        size.width.toFloat(),
+                        size.height.toFloat(),
+                        slopPx,
+                        read.volumeMax(),
+                        HoldSpeedStep.toPx(),
+                    )
                     val start = down.position.toPoint()
                     val deadZone = GestureReducer.isInDeadZone(
                         p = start,
@@ -117,6 +128,8 @@ fun GestureOverlay(
                     )
                     var hapticPercent = (read.brightness() * 100).roundToInt()
                     var state: GestureState = GestureState.Idle
+                    val holdPlaybackEligible = read.isPlaying()
+                    var holdTriggered = false
 
                     fun emit(effect: GestureEffect) {
                         when (effect) {
@@ -147,7 +160,22 @@ fun GestureOverlay(
                         )
                         var previous: PointerEvent? = null
                         while (true) {
-                            val event = awaitPointerEvent()
+                            val remainingHoldMs = if (state is GestureState.Pending && holdPlaybackEligible && !holdTriggered) {
+                                (HOLD_PLAYBACK_LONG_PRESS_MS - (SystemClock.uptimeMillis() - down.uptimeMillis))
+                                    .coerceAtLeast(0L)
+                            } else {
+                                null
+                            }
+                            val event = if (remainingHoldMs != null) {
+                                withTimeoutOrNull(remainingHoldMs) { awaitPointerEvent() }
+                            } else {
+                                awaitPointerEvent()
+                            }
+                            if (event == null) {
+                                holdTriggered = true
+                                dispatch(GestureEvent.LongPress)
+                                continue
+                            }
                             val pressed = event.changes.filter { it.pressed }
                             val primary = pressed.firstOrNull { it.id == down.id }
                             when {
@@ -171,6 +199,7 @@ fun GestureOverlay(
                         // Interrupted (overlay disabled, screen left): never leave an indicator or a scrub hanging.
                         when (state) {
                             is GestureState.Brightness, is GestureState.Volume -> currentOnEffect(GestureEffect.LevelGestureEnded)
+                            is GestureState.HoldPlayback -> currentOnEffect(GestureEffect.HoldPlaybackEnded)
                             is GestureState.Seek -> currentOnEffect(GestureEffect.SeekCancelled)
                             GestureState.Zoom -> currentOnEffect(GestureEffect.ZoomEnded)
                             else -> Unit
@@ -201,4 +230,4 @@ private fun Offset.toPoint() = Point(x, y)
 
 private fun GestureState.isLocked() =
     this is GestureState.Brightness || this is GestureState.Volume || this is GestureState.Seek ||
-        this is GestureState.Horizontal || this == GestureState.Zoom
+        this is GestureState.HoldPlayback || this is GestureState.Horizontal || this == GestureState.Zoom

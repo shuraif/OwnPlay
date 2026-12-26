@@ -85,6 +85,7 @@ import com.ei.ownplayer.feature.player.gesture.BrightnessController
 import com.ei.ownplayer.feature.player.gesture.GestureEffect
 import com.ei.ownplayer.feature.player.gesture.GestureInputs
 import com.ei.ownplayer.feature.player.gesture.GestureOverlay
+import com.ei.ownplayer.feature.player.gesture.HoldPlaybackPill
 import com.ei.ownplayer.feature.player.gesture.LevelIndicator
 import com.ei.ownplayer.feature.player.gesture.LevelKind
 import com.ei.ownplayer.feature.player.gesture.PinchDelta
@@ -437,6 +438,7 @@ private fun PlayerGestures(
             volume = { currentState.volumeLevel },
             position = { player?.currentPosition ?: 0L },
             duration = { player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L },
+            isPlaying = { currentState.isPlaying },
             volumeMax = { if (currentState.boostAvailable) AudioBoostMath.MAX_LEVEL else 1f },
         )
     }
@@ -454,6 +456,9 @@ private fun PlayerGestures(
                 }
                 is GestureEffect.VolumeChanged -> onAction(PlayerAction.VolumeGesture(effect.value))
                 GestureEffect.LevelGestureEnded -> onAction(PlayerAction.LevelGestureEnded)
+                is GestureEffect.HoldPlaybackChanged ->
+                    onAction(PlayerAction.HoldPlaybackChanged(effect.direction, effect.speed))
+                GestureEffect.HoldPlaybackEnded -> onAction(PlayerAction.HoldPlaybackEnded)
                 is GestureEffect.SeekChanged -> onAction(PlayerAction.ScrubChanged(effect.targetMs, effect.deltaMs))
                 is GestureEffect.SeekCommit -> onAction(PlayerAction.ScrubCommit(effect.targetMs))
                 GestureEffect.SeekCancelled -> onAction(PlayerAction.ScrubCancelled)
@@ -483,6 +488,13 @@ private fun pinch(state: PlayerUiState, view: IntSize, d: PinchDelta): ZoomValue
 
 @Composable
 private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    state.heldPlayback?.let { held ->
+        HoldPlaybackPill(
+            direction = held.direction,
+            speed = held.speed,
+            modifier = Modifier.align(Alignment.Center),
+        )
+    }
     state.levelIndicator?.let { indicator ->
         LevelIndicator(
             visible = true,
