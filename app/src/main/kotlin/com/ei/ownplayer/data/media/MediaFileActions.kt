@@ -25,6 +25,7 @@ import com.ei.ownplayer.domain.model.StreamKind
 import com.ei.ownplayer.domain.model.TransferKind
 import com.ei.ownplayer.domain.model.TransferProgress
 import com.ei.ownplayer.domain.model.UniqueName
+import com.ei.ownplayer.domain.model.VideoFolder
 import com.ei.ownplayer.domain.model.VideoItem
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -138,6 +139,42 @@ class MediaFileActions @Inject constructor(
             RenameOutcome.Failed
         }
     }
+
+    /** Renames a MediaStore folder by moving every video in that exact folder to the sibling destination. */
+    suspend fun renameFolder(folder: VideoFolder, videos: List<VideoItem>, newName: String): RenameOutcome =
+        withContext(dispatchers.io) {
+            val selected = videos.filter { it.folderId == folder.id }
+            if (selected.isEmpty()) return@withContext RenameOutcome.Failed
+
+            val cleanPath = folder.path.trim().trimEnd('/')
+            val slash = cleanPath.lastIndexOf('/')
+            val parent = if (slash >= 0) cleanPath.substring(0, slash + 1) else ""
+            val destination = "$parent$newName/"
+
+            if (cleanPath != destination.trimEnd('/') && folderNameTaken(destination)) {
+                return@withContext RenameOutcome.NameTaken
+            }
+
+            val uris = selected.map { Uri.parse(it.uri) }
+            try {
+                var changed = 0
+                selected.forEach { video ->
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, destination)
+                    }
+                    changed += contentResolver.update(Uri.parse(video.uri), values, null, null)
+                }
+                if (changed > 0) RenameOutcome.Done else RenameOutcome.Failed
+            } catch (e: RecoverableSecurityException) {
+                RenameOutcome.NeedsConsent(e.userAction.actionIntent)
+            } catch (_: SecurityException) {
+                RenameOutcome.NeedsConsent(MediaStore.createWriteRequest(contentResolver, uris))
+            } catch (_: IllegalStateException) {
+                RenameOutcome.NameTaken
+            } catch (_: IllegalArgumentException) {
+                RenameOutcome.Failed
+            }
+        }
 
     /**
      * A system confirmation for deleting [videos] (CLAUDE.md §5.1.4: delete is always confirmed by the system dialog).
@@ -398,6 +435,18 @@ class MediaFileActions @Inject constructor(
             arrayOf(MediaStore.MediaColumns._ID),
             "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns._ID} != ?",
             arrayOf(video.folderPath, newName, video.id.toString()),
+            null,
+        )?.use { it.count > 0 } ?: false
+    } catch (_: SecurityException) {
+        false
+    }
+
+    private fun folderNameTaken(destination: String): Boolean = try {
+        contentResolver.query(
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+            arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+            arrayOf(destination),
             null,
         )?.use { it.count > 0 } ?: false
     } catch (_: SecurityException) {

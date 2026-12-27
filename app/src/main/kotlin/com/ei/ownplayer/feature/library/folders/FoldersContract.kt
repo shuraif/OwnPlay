@@ -12,10 +12,12 @@ data class FoldersUiState(
     val folders: List<VideoFolder> = emptyList(),
     val sort: FolderSort = FolderSort(),
     val viewMode: LibraryViewMode = LibraryViewMode.LIST,
+    val selectionBarHintSeen: Boolean = true,
 )
 
 sealed interface FoldersAction {
     data object Refresh : FoldersAction
     data class SortChanged(val sort: FolderSort) : FoldersAction
     data object ToggleViewMode : FoldersAction
+    data object SelectionBarHintSeen : FoldersAction
 }

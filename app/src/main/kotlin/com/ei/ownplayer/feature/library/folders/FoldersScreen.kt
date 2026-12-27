@@ -17,8 +17,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -32,9 +34,12 @@ import com.ei.ownplayer.R
 import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.domain.model.FolderSort
 import com.ei.ownplayer.domain.model.FolderSortField
+import com.ei.ownplayer.domain.model.FolderSelection
 import com.ei.ownplayer.feature.library.components.FolderGridCell
 import com.ei.ownplayer.feature.library.components.FolderRow
 import com.ei.ownplayer.feature.library.components.SortSheet
+import com.ei.ownplayer.feature.library.components.SelectionBarSlot
+import com.ei.ownplayer.feature.library.components.SelectionTopBar
 import com.ei.ownplayer.feature.library.components.ViewModeTransition
 import com.ei.ownplayer.feature.library.components.labelRes
 import com.ei.ownplayer.ui.components.BlackScaffold
@@ -50,7 +55,25 @@ fun FoldersRoute(
     viewModel: FoldersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FoldersScreen(state, viewModel::onAction, onOpenFolder, onOpenSearch, onOpenSettings)
+    val actionsState by viewModel.actions.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    FoldersScreen(
+        state = state,
+        selection = actionsState.selection,
+        onAction = viewModel::onAction,
+        onSelection = viewModel.actions::onAction,
+        onOpenFolder = onOpenFolder,
+        onOpenSearch = onOpenSearch,
+        onOpenSettings = onOpenSettings,
+        snackbar = snackbar,
+    )
+    FolderActionsHost(
+        state = actionsState,
+        visibleIds = remember(state.folders) { state.folders.map { it.id }.toSet() },
+        effects = viewModel.actions.effects,
+        snackbar = snackbar,
+        onAction = viewModel.actions::onAction,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,12 +84,31 @@ fun FoldersScreen(
     onOpenFolder: (id: Long, name: String) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
+    selection: FolderSelection = FolderSelection(),
+    onSelection: (FolderActionsAction) -> Unit = {},
+    snackbar: SnackbarHostState? = null,
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
     val isGrid = state.viewMode == LibraryViewMode.GRID
 
     BlackScaffold(
+        snackbarHostState = snackbar,
+        bottomBar = {
+            SelectionBarSlot(if (selection.isActive) selection.count else null) { count ->
+                FolderSelectionBottomBar(count = count, onAction = onSelection)
+            }
+        },
         topBar = {
+            if (selection.isActive) {
+                SelectionTopBar(
+                    count = selection.count,
+                    allSelected = selection.allSelected(state.folders.map { it.id }),
+                    onClear = { onSelection(FolderActionsAction.ClearSelection) },
+                    onToggleAll = {
+                        onSelection(if (selection.allSelected(state.folders.map { it.id })) FolderActionsAction.ClearSelection else FolderActionsAction.SelectAll)
+                    },
+                )
+            } else {
             BlackTopBar(title = stringResource(R.string.app_name), actions = {
                 IconButton(onClick = onOpenSearch) {
                     Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
@@ -84,6 +126,7 @@ fun FoldersScreen(
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.action_settings))
                 }
             })
+            }
         },
     ) { padding ->
         PullToRefreshBox(
@@ -99,13 +142,31 @@ fun FoldersScreen(
                     if (mode == LibraryViewMode.GRID) {
                         LazyVerticalGrid(columns = FolderGridColumns, modifier = Modifier.fillMaxSize()) {
                             gridItems(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
-                                FolderGridCell(folder, onClick = { onOpenFolder(folder.id, folder.name) }, modifier = Modifier.animateItem())
+                                FolderGridCell(
+                                    folder,
+                                    onClick = {
+                                        if (selection.isActive) onSelection(FolderActionsAction.Toggle(folder))
+                                        else onOpenFolder(folder.id, folder.name)
+                                    },
+                                    onLongClick = { onSelection(FolderActionsAction.LongPress(folder)) },
+                                    selected = if (selection.isActive) folder.id in selection else null,
+                                    modifier = Modifier.animateItem(),
+                                )
                             }
                         }
                     } else {
                         LazyColumn(Modifier.fillMaxSize()) {
                             items(state.folders, key = { it.id }, contentType = { "folder" }) { folder ->
-                                FolderRow(folder, onClick = { onOpenFolder(folder.id, folder.name) }, modifier = Modifier.animateItem())
+                                FolderRow(
+                                    folder,
+                                    onClick = {
+                                        if (selection.isActive) onSelection(FolderActionsAction.Toggle(folder))
+                                        else onOpenFolder(folder.id, folder.name)
+                                    },
+                                    onLongClick = { onSelection(FolderActionsAction.LongPress(folder)) },
+                                    selected = if (selection.isActive) folder.id in selection else null,
+                                    modifier = Modifier.animateItem(),
+                                )
                             }
                         }
                     }

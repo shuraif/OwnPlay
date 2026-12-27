@@ -1,0 +1,64 @@
+package com.ei.ownplayer.domain
+
+import com.ei.ownplayer.domain.model.FolderSelection
+import com.ei.ownplayer.domain.model.FolderActionPolicy
+import com.ei.ownplayer.domain.model.VideoItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderSelectionTest {
+    @Test fun `starts empty and inactive`() {
+        assertFalse(FolderSelection().isActive)
+        assertEquals(0, FolderSelection().count)
+    }
+
+    @Test fun `long press starts a folder selection`() {
+        val selection = FolderSelection().longPress(10)
+        assertTrue(selection.isActive)
+        assertTrue(10L in selection)
+        assertEquals(setOf(10L), selection.ids)
+    }
+
+    @Test fun `long press while selecting toggles folders`() {
+        val selection = FolderSelection().longPress(10).longPress(20)
+        assertEquals(setOf(10L, 20L), selection.ids)
+        assertEquals(setOf(20L), selection.longPress(10).ids)
+    }
+
+    @Test fun `deselecting the last folder leaves selection mode`() {
+        assertFalse(FolderSelection(setOf(10)).toggle(10).isActive)
+    }
+
+    @Test fun `select all and prune folders`() {
+        val visible = listOf(10L, 20L, 30L)
+        val selection = FolderSelection().selectAll(visible)
+        assertTrue(selection.allSelected(visible))
+        assertEquals(setOf(10L, 30L), selection.pruned(setOf(10L, 30L)).ids)
+        assertFalse(selection.pruned(emptySet()).isActive)
+    }
+
+    @Test fun `prune returns the same instance when unchanged`() {
+        val selection = FolderSelection(setOf(10, 20))
+        assertSame(selection, selection.pruned(setOf(10, 20, 30)))
+    }
+
+    @Test fun `nested folder selections deduplicate affected video ids`() {
+        val videos = listOf(
+            VideoItem(1, "content://1", "a.mp4", 10, "Parent", "Parent/", 1, 1, 1, 1, 10, "video/mp4"),
+            VideoItem(2, "content://2", "b.mp4", 20, "Child", "Parent/Child/", 1, 1, 1, 1, 20, "video/mp4"),
+            VideoItem(3, "content://3", "c.mp4", 30, "Other", "Other/", 1, 1, 1, 1, 30, "video/mp4"),
+        )
+        assertEquals(setOf(1L, 2L), FolderActionPolicy.videoIds(setOf(10, 20), videos))
+        assertEquals(setOf(1L), FolderActionPolicy.videoIds(setOf(10), videos))
+    }
+
+    @Test fun `empty and multi-folder selections do not enable single-folder actions`() {
+        assertFalse(FolderActionPolicy.renameAllowed(0))
+        assertFalse(FolderActionPolicy.renameAllowed(2))
+        assertTrue(FolderActionPolicy.renameAllowed(1))
+        assertEquals(emptySet<Long>(), FolderActionPolicy.videoIds(setOf(10), emptyList()))
+    }
+}
