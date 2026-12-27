@@ -5,6 +5,9 @@ import com.ei.ownplayer.domain.usecase.nameCollator
 /** Copy duplicates the file in another folder; Move changes the folder of the same file. */
 enum class TransferKind { COPY, MOVE }
 
+/** Whether a folder action transfers the selected directory trees or only their video files. */
+enum class FolderTransferMode { FOLDERS, VIDEOS }
+
 /** Live state of a running transfer; [bytesTotal] is 0 for a move, which has no bytes to count. */
 data class TransferProgress(
     val kind: TransferKind,

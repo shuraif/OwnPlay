@@ -292,6 +292,11 @@
     <string name="folder_move_kept_originals">Copied %1$d videos to %2$s. The originals were kept</string>
     <string name="folder_transfer_cancelled">Cancelled; %d videos completed</string>
     <string name="folder_empty_actions">This folder is empty; file actions are unavailable.</string>
+    <string name="folder_copy_mode_title">Copy selected folders</string>
+    <string name="folder_move_mode_title">Move selected folders</string>
+    <string name="folder_transfer_mode_message">Keep each selected folder and the subfolder paths of its videos, or put only the videos in the destination. Only videos in OwnPlay\'s library are transferred.</string>
+    <string name="folder_transfer_mode_folders">Folders and subfolders</string>
+    <string name="folder_transfer_mode_videos">Videos only</string>
 
     <!-- Multi-select -->
     <plurals name="selected_count">

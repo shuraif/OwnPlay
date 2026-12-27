@@ -184,7 +184,8 @@ class MediaFileActions @Inject constructor(
         MediaStore.createDeleteRequest(contentResolver, videos.map { Uri.parse(it.uri) })
 
     /**
-     * Copies or moves [videos] into [destPath] (MediaStore `RELATIVE_PATH`, e.g. `Movies/Trips/`).
+     * Copies or moves [videos] into [destPath] (MediaStore `RELATIVE_PATH`, e.g. `Movies/Trips/`), or into
+     * per-video paths from [destinationPaths] to preserve the selected folder tree.
      *
      * Move changes the folder of the same MediaStore row, so the video keeps its id, its watch progress and its
      * thumbnail, and no bytes are copied. Copy writes a new row: the bytes are streamed in 256 KB chunks into a
@@ -197,35 +198,42 @@ class MediaFileActions @Inject constructor(
         videos: List<VideoItem>,
         destPath: String,
         onProgress: (TransferProgress) -> Unit,
+        destinationPaths: Map<Long, String>? = null,
     ): TransferOutcome = withContext(dispatchers.io) {
         val dest = DestinationPolicy.normalize(destPath)
         if (dest == null || videos.isEmpty() || !DestinationPolicy.isAllowed(kind, dest)) return@withContext TransferOutcome.Failed
+        val destinations = videos.associate { video ->
+            val path = DestinationPolicy.normalize(destinationPaths?.get(video.id) ?: dest)
+            video.id to (path?.takeIf { DestinationPolicy.isAllowed(kind, it) } ?: return@withContext TransferOutcome.Failed)
+        }
         if (kind == TransferKind.COPY) {
             val needed = videos.sumOf { it.sizeBytes }
             if (needed > freeBytes() - SPACE_MARGIN_BYTES) return@withContext TransferOutcome.NoSpace
         }
         val totalBytes = if (kind == TransferKind.COPY) videos.sumOf { it.sizeBytes } else 0L
-        // Names chosen so far in this batch, so two copies of different files never get the same new name.
-        val chosen = mutableSetOf<String>()
+        // Names chosen so far in each destination directory, so batch items never overwrite one another.
+        val chosen = mutableMapOf<String, MutableSet<String>>()
         var done = 0
         var failed = 0
         var bytesBefore = 0L
         videos.forEachIndexed { i, video ->
+            val itemDestination = destinations.getValue(video.id)
+            val namesChosen = chosen.getOrPut(itemDestination) { mutableSetOf() }
             val base = TransferProgress(kind, i + 1, videos.size, video.name, bytesBefore, totalBytes, completed = done)
             onProgress(base)
             // A move ignores the video's own row, so it is not renamed against itself (also when the batch is retried
             // after consent, when some of its videos have already moved).
             val own = if (kind == TransferKind.MOVE) video.id else null
-            if (kind == TransferKind.MOVE && DestinationPolicy.normalize(video.folderPath) == dest) {
+            if (kind == TransferKind.MOVE && DestinationPolicy.normalize(video.folderPath) == itemDestination) {
                 done++ // already in the destination
             } else {
-                val name = UniqueName.pick(video.name, namesIn(dest, own) + chosen)
+                val name = UniqueName.pick(video.name, namesIn(itemDestination, own) + namesChosen)
                 val result = when (kind) {
-                    TransferKind.MOVE -> move(video, dest, name, videos)
-                    TransferKind.COPY -> copy(video, dest, name) { copied -> onProgress(base.copy(bytesDone = bytesBefore + copied)) }
+                    TransferKind.MOVE -> move(video, itemDestination, name, videos)
+                    TransferKind.COPY -> copy(video, itemDestination, name) { copied -> onProgress(base.copy(bytesDone = bytesBefore + copied)) }
                 }
                 when (result) {
-                    is FileResult.Ok -> { done++; chosen.add(name.lowercase()) }
+                    is FileResult.Ok -> { done++; namesChosen.add(name.lowercase()) }
                     is FileResult.Consent -> return@withContext TransferOutcome.NeedsConsent(result.intent)
                     FileResult.NoSpace -> return@withContext if (done == 0) TransferOutcome.NoSpace else TransferOutcome.Done(done, videos.size - done)
                     FileResult.Failed -> failed++
@@ -351,12 +359,15 @@ class MediaFileActions @Inject constructor(
         videos: List<VideoItem>,
         tree: Uri,
         onProgress: (TransferProgress) -> Unit,
+        relativeFolderPaths: Map<Long, String>? = null,
     ): TransferOutcome = withContext(dispatchers.io) {
         if (videos.isEmpty()) return@withContext TransferOutcome.Failed
         val treeId = DocumentsContract.getTreeDocumentId(tree)
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
         val totalBytes = videos.sumOf { it.sizeBytes }
-        val taken = treeChildNames(tree, treeId).toMutableSet()
+        val rootTaken = treeChildNames(tree, parent).toMutableSet()
+        val resolvedRoots = mutableMapOf<String, String>()
+        val takenByParent = mutableMapOf<String, MutableSet<String>>()
         val copied = mutableListOf<VideoItem>()
         var failed = 0
         var bytesBefore = 0L
@@ -364,8 +375,41 @@ class MediaFileActions @Inject constructor(
         for ((i, video) in videos.withIndex()) {
             val base = TransferProgress(kind, i + 1, videos.size, video.name, bytesBefore, totalBytes, completed = copied.size)
             onProgress(base)
+            val relativePath = relativeFolderPaths?.get(video.id)?.trim('/')?.takeIf { it.isNotBlank() }
+            var destinationParent = parent
+            var directoryReady = true
+            if (relativePath != null) {
+                val segments = relativePath.split('/').filter { it.isNotBlank() }
+                if (segments.isEmpty()) directoryReady = false
+                else {
+                    val requestedRoot = segments.first()
+                    val rootName = resolvedRoots.getOrPut(requestedRoot.lowercase()) {
+                        val unique = UniqueName.pick(requestedRoot, rootTaken)
+                        rootTaken += unique.lowercase()
+                        unique
+                    }
+                    destinationParent = ensureTreeDirectory(tree, destinationParent, rootName) ?: run {
+                        directoryReady = false
+                        parent
+                    }
+                    for (segment in segments.drop(1)) {
+                        if (!directoryReady) break
+                        destinationParent = ensureTreeDirectory(tree, destinationParent, segment) ?: run {
+                            directoryReady = false
+                            destinationParent
+                        }
+                    }
+                }
+            }
+            if (!directoryReady) {
+                failed++
+                bytesBefore += video.sizeBytes
+                continue
+            }
+            val parentKey = destinationParent.toString()
+            val taken = takenByParent.getOrPut(parentKey) { treeChildNames(tree, destinationParent).toMutableSet() }
             val name = UniqueName.pick(video.name, taken)
-            when (copyToTree(video, parent, name) { done -> onProgress(base.copy(bytesDone = bytesBefore + done)) }) {
+            when (copyToTree(video, destinationParent, name) { done -> onProgress(base.copy(bytesDone = bytesBefore + done)) }) {
                 FileResult.Ok -> { copied.add(video); taken.add(name.lowercase()) }
                 FileResult.NoSpace -> { diskFull = true; failed += videos.size - i; break }
                 else -> failed++
@@ -376,6 +420,37 @@ class MediaFileActions @Inject constructor(
             copied.isEmpty() -> if (diskFull) TransferOutcome.NoSpace else TransferOutcome.Failed
             kind == TransferKind.COPY -> TransferOutcome.Done(copied.size, failed)
             else -> TransferOutcome.NeedsDeleteConfirmation(deleteRequest(copied), copied, failed)
+        }
+    }
+
+    private fun ensureTreeDirectory(tree: Uri, parent: Uri, name: String): Uri? {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(parent))
+        return try {
+            val existing = contentResolver.query(
+                children,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE),
+                null, null, null,
+            )?.use { cursor ->
+                var directory: Uri? = null
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) == name) {
+                        if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            directory = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+                        } else {
+                            return null
+                        }
+                    }
+                }
+                directory
+            }
+            existing ?: DocumentsContract.createDocument(
+                contentResolver,
+                parent,
+                DocumentsContract.Document.MIME_TYPE_DIR,
+                name,
+            )
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -400,9 +475,9 @@ class MediaFileActions @Inject constructor(
     }
 
     /** Lower-cased names already in the picked folder, so a copy never lands on top of a file. */
-    private fun treeChildNames(tree: Uri, treeId: String): Set<String> = try {
+    private fun treeChildNames(tree: Uri, parent: Uri): Set<String> = try {
         contentResolver.query(
-            DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId),
+            DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(parent)),
             arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
             null, null, null,
         )?.use { c -> buildSet { while (c.moveToNext()) c.getString(0)?.let { add(it.lowercase()) } } } ?: emptySet()

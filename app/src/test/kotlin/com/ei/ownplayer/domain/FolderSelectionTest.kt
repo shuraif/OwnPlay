@@ -2,6 +2,8 @@ package com.ei.ownplayer.domain
 
 import com.ei.ownplayer.domain.model.FolderSelection
 import com.ei.ownplayer.domain.model.FolderActionPolicy
+import com.ei.ownplayer.domain.model.FolderTransferPolicy
+import com.ei.ownplayer.domain.model.TransferKind
 import com.ei.ownplayer.domain.model.VideoFolder
 import com.ei.ownplayer.domain.model.VideoItem
 import org.junit.Assert.assertEquals
@@ -70,6 +72,66 @@ class FolderSelectionTest {
         val empty = VideoFolder(10, "Empty", "Empty/", 0, 0, 0, 0)
         assertFalse(FolderActionPolicy.hasContents(listOf(empty)))
         assertTrue(FolderActionPolicy.hasContents(listOf(empty.copy(videoCount = 1))))
+    }
+
+    @Test fun `folder transfer preserves nested paths and folder name`() {
+        val parent = VideoFolder(10, "Trip", "Movies/Trip/", 1, 0, 10, 10)
+        val child = VideoFolder(20, "Season", "Movies/Trip/Season/", 1, 0, 20, 20)
+        val videos = listOf(
+            VideoItem(1, "content://1", "a.mp4", 10, "Trip", "Movies/Trip/", 1, 1, 1, 10, 10, "video/mp4"),
+            VideoItem(2, "content://2", "b.mp4", 20, "Season", "Movies/Trip/Season/", 1, 1, 1, 20, 20, "video/mp4"),
+        )
+
+        assertEquals(
+            mapOf(1L to "Movies/Archive/Trip/", 2L to "Movies/Archive/Trip/Season/"),
+            FolderTransferPolicy.targetPaths(TransferKind.COPY, listOf(parent, child), videos, "Movies/Archive/"),
+        )
+        assertEquals(
+            mapOf(1L to "Trip/", 2L to "Trip/Season/"),
+            FolderTransferPolicy.relativePaths(listOf(parent, child), videos),
+        )
+    }
+
+    @Test fun `folder transfer chooses a unique root name when destination already contains it`() {
+        val folder = VideoFolder(10, "Trip", "Movies/Trip/", 1, 0, 10, 10)
+        val video = VideoItem(1, "content://1", "a.mp4", 10, "Trip", "Movies/Trip/", 1, 1, 1, 10, 10, "video/mp4")
+
+        assertEquals(
+            mapOf(1L to "Movies/Archive/Trip (1)/"),
+            FolderTransferPolicy.targetPaths(
+                kind = TransferKind.COPY,
+                selectedFolders = listOf(folder),
+                videos = listOf(video),
+                destination = "Movies/Archive/",
+                existingFolderPaths = listOf("Movies/Archive/Trip/Child/"),
+            ),
+        )
+    }
+
+    @Test fun `copying a folder into its current parent creates a sibling copy`() {
+        val folder = VideoFolder(10, "Trip", "Movies/Trip/", 1, 0, 10, 10)
+        val video = VideoItem(1, "content://1", "a.mp4", 10, "Trip", "Movies/Trip/", 1, 1, 1, 10, 10, "video/mp4")
+
+        assertEquals(
+            mapOf(1L to "Movies/Trip (1)/"),
+            FolderTransferPolicy.targetPaths(
+                kind = TransferKind.COPY,
+                selectedFolders = listOf(folder),
+                videos = listOf(video),
+                destination = "Movies/",
+                existingFolderPaths = listOf("Movies/Trip/"),
+            ),
+        )
+        assertEquals(
+            mapOf(1L to "Movies/Trip/"),
+            FolderTransferPolicy.targetPaths(
+                kind = TransferKind.MOVE,
+                selectedFolders = listOf(folder),
+                videos = listOf(video),
+                destination = "Movies/",
+                existingFolderPaths = listOf("Movies/Trip/"),
+            ),
+        )
     }
 
     @Test fun `empty and multi-folder selections do not enable single-folder actions`() {

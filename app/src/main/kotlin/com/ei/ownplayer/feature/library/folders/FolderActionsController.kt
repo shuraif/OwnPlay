@@ -9,6 +9,8 @@ import com.ei.ownplayer.domain.model.DestinationPolicy
 import com.ei.ownplayer.domain.model.FolderInfo
 import com.ei.ownplayer.domain.model.FolderActionPolicy
 import com.ei.ownplayer.domain.model.FolderSelection
+import com.ei.ownplayer.domain.model.FolderTransferMode
+import com.ei.ownplayer.domain.model.FolderTransferPolicy
 import com.ei.ownplayer.domain.model.MediaKeys
 import com.ei.ownplayer.domain.model.TransferKind
 import com.ei.ownplayer.domain.model.TransferProgress
@@ -33,6 +35,9 @@ data class FolderActionsUiState(
     val infoFor: VideoFolder? = null,
     val info: FolderInfo? = null,
     val chooseDestinationFor: TransferKind? = null,
+    val chooseTransferModeFor: TransferKind? = null,
+    val transferMode: FolderTransferMode = FolderTransferMode.FOLDERS,
+    val transferCount: Int = 0,
     val destinations: List<com.ei.ownplayer.domain.model.DestinationFolder> = emptyList(),
     val transfer: TransferProgress? = null,
     val pendingTransferConsent: PendingIntent? = null,
@@ -57,6 +62,7 @@ sealed interface FolderActionsAction {
     data class RenameConsentResult(val granted: Boolean) : FolderActionsAction
     data object DismissDialog : FolderActionsAction
     data class StartTransfer(val kind: TransferKind) : FolderActionsAction
+    data class ChooseTransferMode(val mode: FolderTransferMode) : FolderActionsAction
     data class ChooseDestination(val path: String) : FolderActionsAction
     data object PickOtherLocation : FolderActionsAction
     data class FolderPicked(val tree: Uri?) : FolderActionsAction
@@ -92,11 +98,19 @@ class FolderActionsController(
     private var pendingDeleteItems: List<VideoItem> = emptyList()
     private var pendingRename: Pair<VideoFolder, String>? = null
     private var transferJob: kotlinx.coroutines.Job? = null
-    private var pendingTransfer: Triple<TransferKind, List<VideoItem>, String>? = null
-    private var pickingFor: Pair<TransferKind, List<VideoItem>>? = null
+    private var pendingTransfer: PendingFolderTransfer? = null
+    private var pickingFor: PendingFolderTransfer? = null
     private var pendingMoveItems: List<VideoItem> = emptyList()
     private var pendingMoveFolder = ""
     private var pendingMoveFailed = 0
+
+    private data class PendingFolderTransfer(
+        val kind: TransferKind,
+        val items: List<VideoItem>,
+        val folders: List<VideoFolder>,
+        val mode: FolderTransferMode,
+        val destination: String? = null,
+    )
 
     private fun selectedFolders(): List<VideoFolder> =
         visibleFolders().filter { it.id in _state.value.selection.ids }
@@ -141,7 +155,16 @@ class FolderActionsController(
                 if (action.granted && pending != null) rename(pending.first, pending.second)
             }
             FolderActionsAction.DismissDialog -> _state.update {
-                it.copy(infoFor = null, info = null, renameFor = null, renameError = null, chooseDestinationFor = null, destinations = emptyList())
+                it.copy(
+                    infoFor = null,
+                    info = null,
+                    renameFor = null,
+                    renameError = null,
+                    chooseDestinationFor = null,
+                    chooseTransferModeFor = null,
+                    destinations = emptyList(),
+                    transferCount = 0,
+                )
             }
             is FolderActionsAction.StartTransfer -> {
                 val items = selectedVideos()
@@ -150,31 +173,47 @@ class FolderActionsController(
                     return
                 }
                 if (_state.value.transfer != null) return
+                _state.update { it.copy(chooseTransferModeFor = action.kind) }
+            }
+            is FolderActionsAction.ChooseTransferMode -> {
+                val kind = _state.value.chooseTransferModeFor ?: return
+                val folders = selectedFolders()
+                val items = selectedVideos()
+                val destinations = DestinationPolicy.folders(allVideos(), items, kind).filter { destination ->
+                    FolderTransferPolicy.roots(folders).none { root ->
+                        val rootPath = DestinationPolicy.normalize(root.path) ?: return@none true
+                        !destination.path.startsWith(rootPath)
+                    }
+                }
                 _state.update {
                     it.copy(
-                        chooseDestinationFor = action.kind,
-                        destinations = DestinationPolicy.folders(allVideos(), items, action.kind),
+                        chooseTransferModeFor = null,
+                        chooseDestinationFor = kind,
+                        transferMode = action.mode,
+                        transferCount = items.size,
+                        destinations = destinations,
                     )
                 }
             }
             is FolderActionsAction.ChooseDestination -> {
                 val kind = _state.value.chooseDestinationFor ?: return
+                val request = PendingFolderTransfer(kind, selectedVideos(), selectedFolders(), _state.value.transferMode)
                 _state.update { it.copy(chooseDestinationFor = null, destinations = emptyList()) }
-                transfer(kind, selectedVideos(), action.path)
+                transfer(request, action.path)
             }
             FolderActionsAction.PickOtherLocation -> {
                 val kind = _state.value.chooseDestinationFor ?: return
-                pickingFor = kind to selectedVideos()
+                pickingFor = PendingFolderTransfer(kind, selectedVideos(), selectedFolders(), _state.value.transferMode)
                 _state.update { it.copy(chooseDestinationFor = null, destinations = emptyList(), pickingFolder = true) }
             }
             is FolderActionsAction.FolderPicked -> {
                 _state.update { it.copy(pickingFolder = false) }
-                val (kind, items) = pickingFor ?: return
+                val request = pickingFor ?: return
                 pickingFor = null
                 val tree = action.tree ?: return
                 val mapped = DestinationPolicy.pathFromDocumentId(files.treeDocumentId(tree))
-                    ?.takeIf { DestinationPolicy.isAllowed(kind, it) }
-                if (mapped != null) transfer(kind, items, mapped) else transferToTree(kind, items, tree)
+                    ?.takeIf { DestinationPolicy.isAllowed(request.kind, it) }
+                if (mapped != null) transfer(request, mapped) else transferToTree(request, tree)
             }
             is FolderActionsAction.MoveDeleteResult -> onMoveDeleteResult(action.confirmed)
             FolderActionsAction.CancelTransfer -> transferJob?.cancel()
@@ -182,7 +221,7 @@ class FolderActionsController(
                 _state.update { it.copy(pendingTransferConsent = null) }
                 val pending = pendingTransfer
                 pendingTransfer = null
-                if (action.granted && pending != null) transfer(pending.first, pending.second, pending.third)
+                if (action.granted && pending?.destination != null) transfer(pending, pending.destination)
             }
         }
     }
@@ -221,24 +260,49 @@ class FolderActionsController(
         }
     }
 
-    private fun transfer(kind: TransferKind, items: List<VideoItem>, destPath: String) {
+    private fun transfer(request: PendingFolderTransfer, destPath: String) {
+        val kind = request.kind
+        val items = request.items
         if (items.isEmpty() || transferJob?.isActive == true) return
+        if (!isSafeFolderDestination(request, destPath)) {
+            scope.launch { _effects.send(FolderActionsEffect.TransferFailed(kind)) }
+            return
+        }
         val folderName = destPath.trimEnd('/').substringAfterLast('/')
         transferJob = scope.launch {
             _state.update { it.copy(transfer = TransferProgress(kind, 1, items.size, items.first().name)) }
             var lastCompleted = 0
             try {
-                val outcome = files.transfer(kind, items, destPath) { progress ->
-                    lastCompleted = progress.completed
-                    _state.update { it.copy(transfer = progress) }
+                val destinationPaths = if (request.mode == FolderTransferMode.FOLDERS) {
+                    FolderTransferPolicy.targetPaths(
+                        kind = kind,
+                        selectedFolders = request.folders,
+                        videos = items,
+                        destination = destPath,
+                        existingFolderPaths = allVideos().map { it.folderPath },
+                    )
+                } else null
+                if (request.mode == FolderTransferMode.FOLDERS && destinationPaths == null) {
+                    _effects.send(FolderActionsEffect.TransferFailed(kind))
+                    return@launch
                 }
+                val outcome = files.transfer(
+                    kind = kind,
+                    videos = items,
+                    destPath = destPath,
+                    onProgress = { progress ->
+                        lastCompleted = progress.completed
+                        _state.update { it.copy(transfer = progress) }
+                    },
+                    destinationPaths = destinationPaths,
+                )
                 when (outcome) {
                     is TransferOutcome.Done -> {
                         _state.update { it.copy(selection = it.selection.cleared()) }
                         _effects.send(FolderActionsEffect.Transferred(kind, outcome.done, outcome.failed, folderName))
                     }
                     is TransferOutcome.NeedsConsent -> {
-                        pendingTransfer = Triple(kind, items, destPath)
+                        pendingTransfer = request.copy(destination = destPath)
                         _state.update { it.copy(pendingTransferConsent = outcome.intent) }
                     }
                     TransferOutcome.NoSpace -> _effects.send(FolderActionsEffect.TransferNoSpace)
@@ -255,17 +319,32 @@ class FolderActionsController(
         }
     }
 
-    private fun transferToTree(kind: TransferKind, items: List<VideoItem>, tree: Uri) {
+    private fun transferToTree(request: PendingFolderTransfer, tree: Uri) {
+        val kind = request.kind
+        val items = request.items
         if (items.isEmpty() || transferJob?.isActive == true) return
         transferJob = scope.launch {
             _state.update { it.copy(transfer = TransferProgress(kind, 1, items.size, items.first().name)) }
             var lastCompleted = 0
             try {
                 val folder = files.treeFolderName(tree)
-                when (val outcome = files.transferToTree(kind, items, tree) { progress ->
-                    lastCompleted = progress.completed
-                    _state.update { it.copy(transfer = progress) }
-                }) {
+                val relativePaths = if (request.mode == FolderTransferMode.FOLDERS) {
+                    FolderTransferPolicy.relativePaths(request.folders, items)
+                } else null
+                if (request.mode == FolderTransferMode.FOLDERS && relativePaths?.keys != items.map { it.id }.toSet()) {
+                    _effects.send(FolderActionsEffect.TransferFailed(kind))
+                    return@launch
+                }
+                when (val outcome = files.transferToTree(
+                    kind = kind,
+                    videos = items,
+                    tree = tree,
+                    onProgress = { progress ->
+                        lastCompleted = progress.completed
+                        _state.update { it.copy(transfer = progress) }
+                    },
+                    relativeFolderPaths = relativePaths,
+                )) {
                     is TransferOutcome.Done -> {
                         _state.update { it.copy(selection = it.selection.cleared()) }
                         _effects.send(FolderActionsEffect.Transferred(kind, outcome.done, outcome.failed, folder))
@@ -286,6 +365,15 @@ class FolderActionsController(
             } finally {
                 _state.update { it.copy(transfer = null) }
             }
+        }
+    }
+
+    private fun isSafeFolderDestination(request: PendingFolderTransfer, destination: String): Boolean {
+        if (request.mode != FolderTransferMode.FOLDERS) return true
+        val normalizedDestination = DestinationPolicy.normalize(destination) ?: return false
+        return FolderTransferPolicy.roots(request.folders).none { folder ->
+            val source = DestinationPolicy.normalize(folder.path) ?: return@none true
+            normalizedDestination.startsWith(source)
         }
     }
 

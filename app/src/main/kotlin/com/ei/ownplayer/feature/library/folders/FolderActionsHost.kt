@@ -36,6 +36,7 @@ import com.ei.ownplayer.core.common.SizeFormat
 import com.ei.ownplayer.core.common.TimeFormat
 import com.ei.ownplayer.domain.model.FolderNameResult
 import com.ei.ownplayer.domain.model.FolderNameValidator
+import com.ei.ownplayer.domain.model.FolderTransferMode
 import com.ei.ownplayer.domain.model.TransferKind
 import com.ei.ownplayer.feature.library.components.DestinationPanel
 import com.ei.ownplayer.feature.library.components.TransferProgressDialog
@@ -116,10 +117,17 @@ fun FolderActionsHost(
     state.chooseDestinationFor?.let { kind ->
         DestinationPanel(
             kind = kind,
-            count = state.selection.count,
+            count = state.transferCount,
             folders = state.destinations,
             onChoose = { onAction(FolderActionsAction.ChooseDestination(it)) },
             onOtherLocation = { onAction(FolderActionsAction.PickOtherLocation) },
+            onDismiss = { onAction(FolderActionsAction.DismissDialog) },
+        )
+    }
+    state.chooseTransferModeFor?.let { kind ->
+        FolderTransferModeDialog(
+            kind = kind,
+            onChoose = { onAction(FolderActionsAction.ChooseTransferMode(it)) },
             onDismiss = { onAction(FolderActionsAction.DismissDialog) },
         )
     }
@@ -138,6 +146,33 @@ fun FolderActionsHost(
             onDismiss = { onAction(FolderActionsAction.DismissDialog) },
         )
     }
+}
+
+@Composable
+internal fun FolderTransferModeDialog(
+    kind: TransferKind,
+    onChoose: (FolderTransferMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Surface1,
+        titleContentColor = OnBlack,
+        title = {
+            Text(stringResource(if (kind == TransferKind.COPY) R.string.folder_copy_mode_title else R.string.folder_move_mode_title))
+        },
+        text = { Text(stringResource(R.string.folder_transfer_mode_message), color = OnBlackMuted) },
+        confirmButton = {
+            TextButton(onClick = { onChoose(FolderTransferMode.FOLDERS) }) {
+                Text(stringResource(R.string.folder_transfer_mode_folders), color = Accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onChoose(FolderTransferMode.VIDEOS) }) {
+                Text(stringResource(R.string.folder_transfer_mode_videos), color = Accent)
+            }
+        },
+    )
 }
 
 private fun folderShareIntent(uris: List<String>, title: String): Intent {
