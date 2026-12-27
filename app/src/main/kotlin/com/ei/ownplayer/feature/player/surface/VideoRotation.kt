@@ -1,5 +1,11 @@
 package com.ei.ownplayer.feature.player.surface
 
+enum class ScreenRotationMode {
+    LANDSCAPE,
+    PORTRAIT,
+    AUTO,
+}
+
 /**
  * Container rotation that the video decoder did not apply.
  *
@@ -30,10 +36,15 @@ object VideoRotation {
 
     /**
      * Next value of the rotate button. The first press flips away from the video's natural orientation, judged by the
-     * size the viewer sees, and the next press returns to automatic ([current] null).
+     * size the viewer sees; subsequent presses cycle through Landscape, Portrait, and Auto (system rotation).
      */
-    fun nextForcedLandscape(current: Boolean?, displayedWidth: Int, displayedHeight: Int): Boolean? =
-        if (current == null) displayedWidth < displayedHeight else null
+    fun nextRotationMode(current: ScreenRotationMode?, displayedWidth: Int, displayedHeight: Int): ScreenRotationMode =
+        when (current) {
+            null -> if (displayedWidth < displayedHeight) ScreenRotationMode.LANDSCAPE else ScreenRotationMode.PORTRAIT
+            ScreenRotationMode.LANDSCAPE -> ScreenRotationMode.PORTRAIT
+            ScreenRotationMode.PORTRAIT -> ScreenRotationMode.AUTO
+            ScreenRotationMode.AUTO -> ScreenRotationMode.LANDSCAPE
+        }
 
     /** Size as the viewer sees it once [unappliedRotation] has been applied. */
     fun displayed(width: Int, height: Int, unappliedRotation: Int): Pair<Int, Int> =
