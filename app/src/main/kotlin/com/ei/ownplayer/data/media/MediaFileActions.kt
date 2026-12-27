@@ -197,8 +197,8 @@ class MediaFileActions @Inject constructor(
         kind: TransferKind,
         videos: List<VideoItem>,
         destPath: String,
-        onProgress: (TransferProgress) -> Unit,
         destinationPaths: Map<Long, String>? = null,
+        onProgress: (TransferProgress) -> Unit,
     ): TransferOutcome = withContext(dispatchers.io) {
         val dest = DestinationPolicy.normalize(destPath)
         if (dest == null || videos.isEmpty() || !DestinationPolicy.isAllowed(kind, dest)) return@withContext TransferOutcome.Failed
@@ -358,8 +358,8 @@ class MediaFileActions @Inject constructor(
         kind: TransferKind,
         videos: List<VideoItem>,
         tree: Uri,
-        onProgress: (TransferProgress) -> Unit,
         relativeFolderPaths: Map<Long, String>? = null,
+        onProgress: (TransferProgress) -> Unit,
     ): TransferOutcome = withContext(dispatchers.io) {
         if (videos.isEmpty()) return@withContext TransferOutcome.Failed
         val treeId = DocumentsContract.getTreeDocumentId(tree)
