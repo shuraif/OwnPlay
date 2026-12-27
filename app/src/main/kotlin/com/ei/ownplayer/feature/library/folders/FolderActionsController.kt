@@ -69,6 +69,7 @@ sealed interface FolderActionsEffect {
     data class Deleted(val count: Int) : FolderActionsEffect
     data class Renamed(val name: String) : FolderActionsEffect
     data class Share(val uris: List<String>) : FolderActionsEffect
+    data object NoContents : FolderActionsEffect
     data class Transferred(val kind: TransferKind, val done: Int, val failed: Int, val folderName: String) : FolderActionsEffect
     data class MoveKeptOriginals(val count: Int, val folderName: String) : FolderActionsEffect
     data object TransferNoSpace : FolderActionsEffect
@@ -101,8 +102,8 @@ class FolderActionsController(
         visibleFolders().filter { it.id in _state.value.selection.ids }
 
     private fun selectedVideos(): List<VideoItem> {
-        val ids = _state.value.selection.ids
-        val videoIds = FolderActionPolicy.videoIds(ids, allVideos())
+        val folders = selectedFolders()
+        val videoIds = FolderActionPolicy.videoIds(folders, allVideos())
         return allVideos().filter { it.id in videoIds }.distinctBy { it.id }
     }
 
@@ -116,10 +117,14 @@ class FolderActionsController(
             FolderActionsAction.Share -> {
                 val uris = selectedVideos().map { it.uri }
                 if (uris.isNotEmpty()) scope.launch { _effects.send(FolderActionsEffect.Share(uris)) }
+                else scope.launch { _effects.send(FolderActionsEffect.NoContents) }
             }
             FolderActionsAction.Delete -> {
                 val items = selectedVideos()
-                if (items.isEmpty()) return
+                if (items.isEmpty()) {
+                    scope.launch { _effects.send(FolderActionsEffect.NoContents) }
+                    return
+                }
                 pendingDeleteItems = items
                 _state.update { it.copy(pendingDelete = files.deleteRequest(items)) }
             }
@@ -140,7 +145,11 @@ class FolderActionsController(
             }
             is FolderActionsAction.StartTransfer -> {
                 val items = selectedVideos()
-                if (items.isEmpty() || _state.value.transfer != null) return
+                if (items.isEmpty()) {
+                    scope.launch { _effects.send(FolderActionsEffect.NoContents) }
+                    return
+                }
+                if (_state.value.transfer != null) return
                 _state.update {
                     it.copy(
                         chooseDestinationFor = action.kind,

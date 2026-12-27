@@ -291,6 +291,7 @@
     <string name="folder_transfer_partial">Completed %1$d videos; %2$d could not be transferred</string>
     <string name="folder_move_kept_originals">Copied %1$d videos to %2$s. The originals were kept</string>
     <string name="folder_transfer_cancelled">Cancelled; %d videos completed</string>
+    <string name="folder_empty_actions">This folder is empty; file actions are unavailable.</string>
 
     <!-- Multi-select -->
     <plurals name="selected_count">

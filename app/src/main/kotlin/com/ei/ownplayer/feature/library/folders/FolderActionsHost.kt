@@ -97,6 +97,8 @@ fun FolderActionsHost(
                 is FolderActionsEffect.Renamed ->
                     snackbar.showSnackbar(resources.getString(R.string.folder_rename_done, effect.name))
                 is FolderActionsEffect.Share -> context.startActivity(folderShareIntent(effect.uris, shareTitle))
+                FolderActionsEffect.NoContents ->
+                    snackbar.showSnackbar(resources.getString(R.string.folder_empty_actions))
                 is FolderActionsEffect.Transferred ->
                     snackbar.showSnackbar(transferredFolderText(resources, effect))
                 is FolderActionsEffect.MoveKeptOriginals ->

@@ -2,6 +2,7 @@ package com.ei.ownplayer.domain
 
 import com.ei.ownplayer.domain.model.FolderSelection
 import com.ei.ownplayer.domain.model.FolderActionPolicy
+import com.ei.ownplayer.domain.model.VideoFolder
 import com.ei.ownplayer.domain.model.VideoItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,6 +54,22 @@ class FolderSelectionTest {
         )
         assertEquals(setOf(1L, 2L), FolderActionPolicy.videoIds(setOf(10, 20), videos))
         assertEquals(setOf(1L), FolderActionPolicy.videoIds(setOf(10), videos))
+    }
+
+    @Test fun `selecting a parent includes descendant folder videos`() {
+        val videos = listOf(
+            VideoItem(1, "content://1", "a.mp4", 10, "Parent", "Parent/", 1, 1, 1, 1, 10, "video/mp4"),
+            VideoItem(2, "content://2", "b.mp4", 20, "Child", "Parent/Child/", 1, 1, 1, 1, 20, "video/mp4"),
+            VideoItem(3, "content://3", "c.mp4", 30, "Sibling", "ParentSibling/", 1, 1, 1, 1, 30, "video/mp4"),
+        )
+        val parent = VideoFolder(10, "Parent", "Parent/", 1, 0, 1, 10)
+        assertEquals(setOf(1L, 2L), FolderActionPolicy.videoIds(listOf(parent), videos))
+    }
+
+    @Test fun `empty folders are reported as having no action contents`() {
+        val empty = VideoFolder(10, "Empty", "Empty/", 0, 0, 0, 0)
+        assertFalse(FolderActionPolicy.hasContents(listOf(empty)))
+        assertTrue(FolderActionPolicy.hasContents(listOf(empty.copy(videoCount = 1))))
     }
 
     @Test fun `empty and multi-folder selections do not enable single-folder actions`() {
