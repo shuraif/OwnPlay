@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Pinch
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -106,6 +107,7 @@ private fun cardAlignment(step: TutorialStep, wide: Boolean): Alignment = when {
     !wide -> Alignment.BottomCenter
     step == TutorialStep.BRIGHTNESS -> Alignment.CenterEnd
     step == TutorialStep.VOLUME -> Alignment.CenterStart
+    step == TutorialStep.HOLD_FAST_FORWARD -> Alignment.CenterStart
     step == TutorialStep.DOUBLE_TAP_CENTER -> Alignment.TopCenter
     else -> Alignment.BottomCenter
 }
@@ -116,6 +118,7 @@ private fun BoxScope.Highlight(step: TutorialStep) {
     val zone = when (step) {
         TutorialStep.BRIGHTNESS -> Zone(Alignment.CenterStart, 0.5f)
         TutorialStep.VOLUME -> Zone(Alignment.CenterEnd, 0.5f)
+        TutorialStep.HOLD_FAST_FORWARD -> Zone(Alignment.CenterEnd, 0.5f)
         TutorialStep.DOUBLE_TAP_SIDE -> null // both sides, drawn below
         TutorialStep.DOUBLE_TAP_CENTER -> Zone(Alignment.Center, 0.30f)
         TutorialStep.SCRUB, TutorialStep.TAP, TutorialStep.PINCH -> Zone(Alignment.Center, 1f)
@@ -201,6 +204,7 @@ private fun TutorialCard(
 private fun stepIcon(step: TutorialStep): ImageVector = when (step) {
     TutorialStep.BRIGHTNESS -> Icons.Filled.BrightnessMedium
     TutorialStep.VOLUME -> Icons.Filled.VolumeUp
+    TutorialStep.HOLD_FAST_FORWARD -> Icons.Filled.FastForward
     TutorialStep.SCRUB -> Icons.Filled.SwapHoriz
     TutorialStep.DOUBLE_TAP_SIDE, TutorialStep.DOUBLE_TAP_CENTER, TutorialStep.TAP -> Icons.Filled.TouchApp
     TutorialStep.PINCH -> Icons.Filled.Pinch
@@ -212,6 +216,7 @@ private fun stepIcon(step: TutorialStep): ImageVector = when (step) {
 private fun stepText(step: TutorialStep, seekStepSec: Int): String = when (step) {
     TutorialStep.BRIGHTNESS -> stringResource(R.string.tutorial_step_brightness)
     TutorialStep.VOLUME -> stringResource(R.string.tutorial_step_volume)
+    TutorialStep.HOLD_FAST_FORWARD -> stringResource(R.string.tutorial_step_hold_fast_forward)
     TutorialStep.SCRUB -> stringResource(R.string.tutorial_step_scrub)
     TutorialStep.DOUBLE_TAP_SIDE -> stringResource(R.string.tutorial_step_double_tap_side, seekStepSec)
     TutorialStep.DOUBLE_TAP_CENTER -> stringResource(R.string.tutorial_step_double_tap_center)
