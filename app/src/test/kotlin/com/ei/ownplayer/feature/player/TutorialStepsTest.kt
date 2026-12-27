@@ -38,11 +38,19 @@ class TutorialStepsTest {
     }
 
     @Test
+    fun `fast forward tutorial step completes after the user adjusts its speed`() {
+        val progress = TutorialProgress(listOf(TutorialStep.HOLD_FAST_FORWARD))
+        assertEquals(progress, TutorialSteps.onEvent(progress, TutorialEvent.SCRUB))
+        assertTrue(TutorialSteps.onEvent(progress, TutorialEvent.HOLD_FAST_FORWARD).finished)
+    }
+
+    @Test
     fun `doing every gesture in order finishes the tutorial`() {
         var p = TutorialSteps.start(false)
         val events = listOf(
-            TutorialEvent.BRIGHTNESS, TutorialEvent.VOLUME, TutorialEvent.SCRUB, TutorialEvent.DOUBLE_TAP_SIDE,
-            TutorialEvent.DOUBLE_TAP_CENTER, TutorialEvent.TAP, TutorialEvent.PINCH, TutorialEvent.ASPECT_LONG_PRESS,
+            TutorialEvent.BRIGHTNESS, TutorialEvent.VOLUME, TutorialEvent.SCRUB, TutorialEvent.HOLD_FAST_FORWARD,
+            TutorialEvent.DOUBLE_TAP_SIDE, TutorialEvent.DOUBLE_TAP_CENTER, TutorialEvent.TAP, TutorialEvent.PINCH,
+            TutorialEvent.ASPECT_LONG_PRESS,
         )
         events.forEach { p = TutorialSteps.onEvent(p, it) }
         assertTrue(p.finished)

@@ -123,6 +123,7 @@ class PlayerViewModel @Inject constructor(
     private var unlockHideJob: Job? = null
     private var subtitleDelayJob: Job? = null
     private var heldPlaybackWasPlaying = false
+    private var heldPlaybackSpeedChanged = false
     private var scrubbing = false
     private var seekWhileDragging = true
     private val seekThrottle = SeekThrottle(LIVE_SEEK_INTERVAL_MS)
@@ -822,19 +823,30 @@ class PlayerViewModel @Inject constructor(
     private fun setHeldPlayback(speed: Float) {
         val player = _player.value ?: return
         val clampedSpeed = speed.coerceIn(1f, 4f)
-        if (_state.value.heldPlayback == null) heldPlaybackWasPlaying = player.isPlaying
+        val currentHeld = _state.value.heldPlayback
+        if (currentHeld == null) {
+            heldPlaybackWasPlaying = player.isPlaying
+            heldPlaybackSpeedChanged = false
+        } else if (currentHeld.speed != clampedSpeed) {
+            heldPlaybackSpeedChanged = true
+        }
         _state.update { it.copy(heldPlayback = HeldPlaybackState(clampedSpeed)) }
         player.playbackParameters = PlaybackParameters(clampedSpeed, 1f)
-        if (heldPlaybackWasPlaying) player.play()
+        if (heldPlaybackWasPlaying || _state.value.tutorial?.current == TutorialStep.HOLD_FAST_FORWARD) player.play()
     }
 
     private fun endHeldPlayback() {
         val player = _player.value
         if (_state.value.heldPlayback == null) return
+        val practicedFastForward = heldPlaybackSpeedChanged &&
+            _state.value.tutorial?.current == TutorialStep.HOLD_FAST_FORWARD
         _state.update { it.copy(heldPlayback = null) }
         player?.playbackParameters = PlaybackParameters(1f, 1f)
         if (heldPlaybackWasPlaying) player?.play()
+        else player?.pause()
         heldPlaybackWasPlaying = false
+        heldPlaybackSpeedChanged = false
+        if (practicedFastForward) onTutorialEvent(TutorialEvent.HOLD_FAST_FORWARD)
     }
 
     // ---------------- tracks ----------------

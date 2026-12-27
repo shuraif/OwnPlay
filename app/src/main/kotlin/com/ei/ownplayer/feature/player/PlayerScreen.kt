@@ -92,6 +92,7 @@ import com.ei.ownplayer.feature.player.gesture.LevelIndicator
 import com.ei.ownplayer.feature.player.gesture.LevelKind
 import com.ei.ownplayer.feature.player.gesture.PinchDelta
 import com.ei.ownplayer.feature.player.gesture.SeekPreview
+import com.ei.ownplayer.feature.player.gesture.TutorialStep
 import com.ei.ownplayer.feature.player.gesture.ZoomMath
 import com.ei.ownplayer.feature.player.gesture.ZoomValues
 import com.ei.ownplayer.feature.player.pip.PipCommand
@@ -440,7 +441,9 @@ private fun PlayerGestures(
             volume = { currentState.volumeLevel },
             position = { player?.currentPosition ?: 0L },
             duration = { player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L },
-            isPlaying = { currentState.isPlaying },
+            isPlaying = {
+                currentState.isPlaying || currentState.tutorial?.current == TutorialStep.HOLD_FAST_FORWARD
+            },
             volumeMax = { if (currentState.boostAvailable) AudioBoostMath.MAX_LEVEL else 1f },
         )
     }

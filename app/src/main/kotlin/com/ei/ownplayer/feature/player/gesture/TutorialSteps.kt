@@ -4,16 +4,37 @@ package com.ei.ownplayer.feature.player.gesture
  * One gesture to teach. Each step is completed by doing the gesture for real (reported as a [TutorialEvent]), or passed
  * with Next. [UNLOCK_LONG_PRESS] cannot be done without locking the screen, so it is shown and passed with Next only.
  */
-enum class TutorialStep { BRIGHTNESS, VOLUME, SCRUB, DOUBLE_TAP_SIDE, DOUBLE_TAP_CENTER, TAP, PINCH, ASPECT_LONG_PRESS, UNLOCK_LONG_PRESS }
+enum class TutorialStep {
+    BRIGHTNESS,
+    VOLUME,
+    SCRUB,
+    HOLD_FAST_FORWARD,
+    DOUBLE_TAP_SIDE,
+    DOUBLE_TAP_CENTER,
+    TAP,
+    PINCH,
+    ASPECT_LONG_PRESS,
+    UNLOCK_LONG_PRESS,
+}
 
 /** A gesture the user actually performed, reported by the player while the tutorial runs. */
-enum class TutorialEvent { BRIGHTNESS, VOLUME, SCRUB, DOUBLE_TAP_SIDE, DOUBLE_TAP_CENTER, TAP, PINCH, ASPECT_LONG_PRESS }
+enum class TutorialEvent {
+    BRIGHTNESS,
+    VOLUME,
+    SCRUB,
+    HOLD_FAST_FORWARD,
+    DOUBLE_TAP_SIDE,
+    DOUBLE_TAP_CENTER,
+    TAP,
+    PINCH,
+    ASPECT_LONG_PRESS,
+}
 
 /** Where the tutorial is: the step on screen, and how many there are. Finished once [index] passes the last step. */
 data class TutorialProgress(val steps: List<TutorialStep>, val index: Int = 0) {
     val current: TutorialStep? get() = steps.getOrNull(index)
     val finished: Boolean get() = index >= steps.size
-    /** "2 of 8" counts from 1. */
+    /** Counts from 1. */
     val number: Int get() = index + 1
 }
 
@@ -43,6 +64,7 @@ object TutorialSteps {
         TutorialStep.BRIGHTNESS -> event == TutorialEvent.BRIGHTNESS
         TutorialStep.VOLUME -> event == TutorialEvent.VOLUME
         TutorialStep.SCRUB -> event == TutorialEvent.SCRUB
+        TutorialStep.HOLD_FAST_FORWARD -> event == TutorialEvent.HOLD_FAST_FORWARD
         TutorialStep.DOUBLE_TAP_SIDE -> event == TutorialEvent.DOUBLE_TAP_SIDE
         TutorialStep.DOUBLE_TAP_CENTER -> event == TutorialEvent.DOUBLE_TAP_CENTER
         TutorialStep.TAP -> event == TutorialEvent.TAP
