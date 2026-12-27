@@ -11,7 +11,6 @@ import com.ei.ownplayer.data.settings.TimeDisplay
 import com.ei.ownplayer.domain.model.PartialFile
 import com.ei.ownplayer.domain.model.TrackOption
 import com.ei.ownplayer.feature.player.gesture.LevelKind
-import com.ei.ownplayer.feature.player.gesture.PlaybackDirection
 import com.ei.ownplayer.feature.player.gesture.TapZone
 import com.ei.ownplayer.feature.player.gesture.TutorialProgress
 import com.ei.ownplayer.feature.player.gesture.ZoomValues
@@ -124,7 +123,7 @@ data class ScrubState(val targetMs: Long, val deltaMs: Long)
 data class LevelIndicatorState(val kind: LevelKind, val percent: Int)
 
 @Immutable
-data class HeldPlaybackState(val direction: PlaybackDirection, val speed: Float)
+data class HeldPlaybackState(val speed: Float)
 
 sealed interface PlayerAction {
     data object TogglePlay : PlayerAction
@@ -169,7 +168,7 @@ sealed interface PlayerAction {
     /** Skip tutorial: end it now; it is not shown again (Settings can bring it back). */
     data object TutorialSkip : PlayerAction
     data class SetSpeed(val speed: Float) : PlayerAction
-    data class HoldPlaybackChanged(val direction: PlaybackDirection, val speed: Float) : PlayerAction
+    data class HoldPlaybackChanged(val speed: Float) : PlayerAction
     data object HoldPlaybackEnded : PlayerAction
     data class SelectAudio(val option: TrackOption) : PlayerAction
     /** `null` turns subtitles off. */

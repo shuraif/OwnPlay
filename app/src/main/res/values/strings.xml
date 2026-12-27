@@ -200,7 +200,6 @@
     <string name="player_reset_zoom">Reset zoom %s</string>
     <string name="player_zoom_level">%s</string>
     <string name="player_speed">Playback speed</string>
-    <string name="player_hold_rewinding">Rewinding at %1$s×</string>
     <string name="player_hold_fast_forwarding">Fast-forwarding at %1$s×</string>
     <string name="player_hold_speed_option">%1$s×</string>
     <string name="player_seek_ten_back">−%d s</string>

@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,7 +35,6 @@ import java.util.Locale
 
 @Composable
 fun HoldPlaybackPill(
-    direction: PlaybackDirection,
     speed: Float,
     compact: Boolean,
     modifier: Modifier = Modifier,
@@ -44,13 +42,13 @@ fun HoldPlaybackPill(
     val speedOptions = HOLD_PLAYBACK_SPEEDS
     val speedText = speed.toSpeedText()
     val directionLabel = stringResource(
-        if (direction == PlaybackDirection.REWIND) R.string.player_hold_rewinding else R.string.player_hold_fast_forwarding,
+        R.string.player_hold_fast_forwarding,
         speedText,
     )
     AnimatedVisibility(visible = true, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(if (compact) 18.dp else 28.dp))
+                .clip(RoundedCornerShape(if (compact) 18.dp else 32.dp))
                 .background(Surface1.copy(alpha = 0.92f))
                 .padding(
                     horizontal = if (compact) 8.dp else 14.dp,
@@ -89,7 +87,7 @@ fun HoldPlaybackPill(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = if (direction == PlaybackDirection.REWIND) Icons.Filled.FastRewind else Icons.Filled.FastForward,
+                    imageVector = Icons.Filled.FastForward,
                     contentDescription = null,
                     tint = OnBlack,
                     modifier = Modifier.size(if (compact) 16.dp else 20.dp),

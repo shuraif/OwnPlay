@@ -12,8 +12,6 @@ data class GestureConfig(
     val speedStepPx: Float = 48f,
 )
 
-enum class PlaybackDirection { REWIND, FORWARD }
-
 val HOLD_PLAYBACK_SPEEDS = listOf(1f, 1.5f, 2f, 2.5f, 3f, 4f)
 
 /** States of the axis-locked gesture state machine (CLAUDE.md §5.2.1). */
@@ -46,7 +44,6 @@ sealed interface GestureState {
 
     data class HoldPlayback(
         val start: Point,
-        val direction: PlaybackDirection,
         val speedIndex: Int,
     ) : GestureState
 
@@ -89,7 +86,7 @@ sealed interface GestureEffect {
     data class VolumeChanged(val value: Float) : GestureEffect
     data object LevelGestureEnded : GestureEffect
 
-    data class HoldPlaybackChanged(val direction: PlaybackDirection, val speed: Float) : GestureEffect
+    data class HoldPlaybackChanged(val speed: Float) : GestureEffect
     data object HoldPlaybackEnded : GestureEffect
 
     /** The scrub target moved; [deltaMs] is the effective offset from where the drag started. */

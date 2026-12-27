@@ -458,8 +458,7 @@ private fun PlayerGestures(
                 }
                 is GestureEffect.VolumeChanged -> onAction(PlayerAction.VolumeGesture(effect.value))
                 GestureEffect.LevelGestureEnded -> onAction(PlayerAction.LevelGestureEnded)
-                is GestureEffect.HoldPlaybackChanged ->
-                    onAction(PlayerAction.HoldPlaybackChanged(effect.direction, effect.speed))
+                is GestureEffect.HoldPlaybackChanged -> onAction(PlayerAction.HoldPlaybackChanged(effect.speed))
                 GestureEffect.HoldPlaybackEnded -> onAction(PlayerAction.HoldPlaybackEnded)
                 is GestureEffect.SeekChanged -> onAction(PlayerAction.ScrubChanged(effect.targetMs, effect.deltaMs))
                 is GestureEffect.SeekCommit -> onAction(PlayerAction.ScrubCommit(effect.targetMs))
@@ -494,13 +493,12 @@ private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -
         val topOffset = with(LocalDensity.current) { (viewSize.height * 0.2f).toDp() }
         val compact = viewSize.width > viewSize.height
         HoldPlaybackPill(
-            direction = held.direction,
             speed = held.speed,
             compact = compact,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = topOffset)
-                .fillMaxWidth(if (compact) 0.42f else 0.5f),
+                .fillMaxWidth(if (compact) 0.42f else 0.62f),
         )
     }
     state.levelIndicator?.let { indicator ->

@@ -6,7 +6,6 @@ import com.ei.ownplayer.feature.player.gesture.GestureEvent
 import com.ei.ownplayer.feature.player.gesture.GestureReducer
 import com.ei.ownplayer.feature.player.gesture.GestureState
 import com.ei.ownplayer.feature.player.gesture.HOLD_PLAYBACK_SPEEDS
-import com.ei.ownplayer.feature.player.gesture.PlaybackDirection
 import com.ei.ownplayer.feature.player.gesture.Point
 import com.ei.ownplayer.playback.VolumeMath
 import org.junit.Assert.assertEquals
@@ -79,22 +78,17 @@ class GestureReducerTest {
         assertNull(t.effect)
     }
 
-    @Test fun `long press starts temporary rewind or fast forward at 1_5x`() {
+    @Test fun `long press starts fast forward on the right side only`() {
         val left = step(pendingAt(400f), GestureEvent.LongPress)
-        assertEquals(
-            GestureEffect.HoldPlaybackChanged(PlaybackDirection.REWIND, 1.5f),
-            left.effect,
-        )
-        assertEquals(
-            GestureEffect.HoldPlaybackChanged(PlaybackDirection.FORWARD, 1.5f),
-            step(pendingAt(1600f), GestureEvent.LongPress).effect,
-        )
+        assertEquals(GestureState.Horizontal, left.state)
+        assertNull(left.effect)
+        assertEquals(GestureEffect.HoldPlaybackChanged(1.5f), step(pendingAt(1600f), GestureEvent.LongPress).effect)
     }
 
     @Test fun `horizontal movement during a hold selects and clamps speed options`() {
-        val held = step(pendingAt(400f), GestureEvent.LongPress).state
-        assertEquals(2f, (step(held, GestureEvent.Move(Point(448f, 500f))).effect as GestureEffect.HoldPlaybackChanged).speed, 0f)
-        assertEquals(1f, (step(held, GestureEvent.Move(Point(352f, 500f))).effect as GestureEffect.HoldPlaybackChanged).speed, 0f)
+        val held = step(pendingAt(1600f), GestureEvent.LongPress).state
+        assertEquals(2f, (step(held, GestureEvent.Move(Point(1648f, 500f))).effect as GestureEffect.HoldPlaybackChanged).speed, 0f)
+        assertEquals(1f, (step(held, GestureEvent.Move(Point(1552f, 500f))).effect as GestureEffect.HoldPlaybackChanged).speed, 0f)
         assertEquals(
             HOLD_PLAYBACK_SPEEDS.last(),
             (step(held, GestureEvent.Move(Point(2000f, 500f))).effect as GestureEffect.HoldPlaybackChanged).speed,
@@ -103,7 +97,7 @@ class GestureReducerTest {
     }
 
     @Test fun `release or pinch ends temporary playback`() {
-        val held = step(pendingAt(400f), GestureEvent.LongPress).state
+        val held = step(pendingAt(1600f), GestureEvent.LongPress).state
         assertEquals(GestureEffect.HoldPlaybackEnded, step(held, GestureEvent.AllUp).effect)
         assertEquals(
             listOf(GestureEffect.HoldPlaybackEnded, GestureEffect.ZoomStarted),

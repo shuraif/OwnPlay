@@ -24,9 +24,10 @@ object GestureReducer {
         }
         is GestureEvent.Move -> onMove(state, event.position, config)
         GestureEvent.LongPress -> when (state) {
-            is GestureState.Pending -> {
-                val direction = if (state.start.x < config.widthPx / 2f) PlaybackDirection.REWIND else PlaybackDirection.FORWARD
-                val hold = GestureState.HoldPlayback(state.start, direction, INITIAL_HOLD_SPEED_INDEX)
+            is GestureState.Pending -> if (state.start.x < config.widthPx / 2f) {
+                Transition(GestureState.Horizontal)
+            } else {
+                val hold = GestureState.HoldPlayback(state.start, INITIAL_HOLD_SPEED_INDEX)
                 Transition(hold, hold.effect())
             }
             else -> Transition(state)
@@ -79,7 +80,7 @@ object GestureReducer {
     }
 
     private fun GestureState.HoldPlayback.effect() =
-        GestureEffect.HoldPlaybackChanged(direction, HOLD_PLAYBACK_SPEEDS[speedIndex])
+        GestureEffect.HoldPlaybackChanged(HOLD_PLAYBACK_SPEEDS[speedIndex])
 
     private fun onPendingMove(state: GestureState.Pending, p: Point, config: GestureConfig): Transition {
         val dx = p.x - state.start.x

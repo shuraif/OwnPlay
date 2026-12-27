@@ -49,7 +49,6 @@ import com.ei.ownplayer.domain.repository.ProgressRepository
 import com.ei.ownplayer.domain.usecase.GetVideosInFolderUseCase
 import com.ei.ownplayer.feature.player.gesture.BrightnessMath
 import com.ei.ownplayer.feature.player.gesture.LevelKind
-import com.ei.ownplayer.feature.player.gesture.PlaybackDirection
 import com.ei.ownplayer.feature.player.gesture.SeekThrottle
 import com.ei.ownplayer.feature.player.gesture.TapZone
 import com.ei.ownplayer.feature.player.gesture.ZoomValues
@@ -123,7 +122,6 @@ class PlayerViewModel @Inject constructor(
     private var aspectLabelJob: Job? = null
     private var unlockHideJob: Job? = null
     private var subtitleDelayJob: Job? = null
-    private var holdPlaybackJob: Job? = null
     private var heldPlaybackWasPlaying = false
     private var scrubbing = false
     private var seekWhileDragging = true
@@ -657,7 +655,7 @@ class PlayerViewModel @Inject constructor(
                 if (action.sheet == null) scheduleHide() else hideJob?.cancel()
             }
             is PlayerAction.SetSpeed -> setSpeed(action.speed)
-            is PlayerAction.HoldPlaybackChanged -> setHeldPlayback(action.direction, action.speed)
+            is PlayerAction.HoldPlaybackChanged -> setHeldPlayback(action.speed)
             PlayerAction.HoldPlaybackEnded -> endHeldPlayback()
             is PlayerAction.SelectAudio -> selectTrack(C.TRACK_TYPE_AUDIO, action.option)
             is PlayerAction.SelectSubtitle -> selectTrack(C.TRACK_TYPE_TEXT, action.option)
@@ -821,44 +819,19 @@ class PlayerViewModel @Inject constructor(
         if (rememberSpeed) viewModelScope.launch { settings.setDefaultSpeed(clamped) }
     }
 
-    private fun setHeldPlayback(direction: PlaybackDirection, speed: Float) {
+    private fun setHeldPlayback(speed: Float) {
         val player = _player.value ?: return
         val clampedSpeed = speed.coerceIn(1f, 4f)
         if (_state.value.heldPlayback == null) heldPlaybackWasPlaying = player.isPlaying
-        _state.update { it.copy(heldPlayback = HeldPlaybackState(direction, clampedSpeed)) }
-
-        when (direction) {
-            PlaybackDirection.FORWARD -> {
-                holdPlaybackJob?.cancel()
-                holdPlaybackJob = null
-                player.playbackParameters = PlaybackParameters(clampedSpeed, 1f)
-                if (heldPlaybackWasPlaying) player.play()
-            }
-            PlaybackDirection.REWIND -> {
-                player.playbackParameters = PlaybackParameters(1f, 1f)
-                player.pause()
-                if (holdPlaybackJob?.isActive != true) {
-                    viewModelScope.launch { connection.setSeekMode(SeekMode.EXACT) }
-                    holdPlaybackJob = viewModelScope.launch {
-                        while (true) {
-                            delay(HOLD_REWIND_TICK_MS)
-                            val held = _state.value.heldPlayback ?: break
-                            val distanceMs = (HOLD_REWIND_TICK_MS * held.speed).toLong()
-                            player.seekTo((player.currentPosition - distanceMs).coerceAtLeast(0L))
-                        }
-                    }
-                }
-            }
-        }
+        _state.update { it.copy(heldPlayback = HeldPlaybackState(clampedSpeed)) }
+        player.playbackParameters = PlaybackParameters(clampedSpeed, 1f)
+        if (heldPlaybackWasPlaying) player.play()
     }
 
     private fun endHeldPlayback() {
         val player = _player.value
         if (_state.value.heldPlayback == null) return
-        holdPlaybackJob?.cancel()
-        holdPlaybackJob = null
         _state.update { it.copy(heldPlayback = null) }
-        viewModelScope.launch { connection.setSeekMode(SeekMode.DEFAULT) }
         player?.playbackParameters = PlaybackParameters(1f, 1f)
         if (heldPlaybackWasPlaying) player?.play()
         heldPlaybackWasPlaying = false
@@ -1149,7 +1122,6 @@ class PlayerViewModel @Inject constructor(
         const val SURFACE_DETACH_MS = 150L
         const val SURFACE_ATTACH_MS = 250L
         const val LIVE_SEEK_INTERVAL_MS = 100L
-        const val HOLD_REWIND_TICK_MS = 100L
         const val NANOS_PER_MS = 1_000_000L
         const val SEEK_MODE_RESET_MS = 1_000L
         const val DOUBLE_TAP_HIDE_MS = 700L
