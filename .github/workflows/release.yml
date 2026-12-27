@@ -139,11 +139,24 @@ jobs:
           NEW_NAME: ${{ steps.version.outputs.name }}
         run: |
           set -euo pipefail
+          # Do not publish a release built from an outdated checkout. The branch may have
+          # advanced while the APKs were building; publishing a version commit on top of
+          # that newer code would make the tag claim code that was never built or signed.
+          git fetch --no-tags origin "$GITHUB_REF_NAME"
+          REMOTE_SHA=$(git rev-parse FETCH_HEAD)
+          if [ "$REMOTE_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::The branch advanced during the release build (started at $GITHUB_SHA, now $REMOTE_SHA). No release was published; run the release again from the latest branch commit."
+            exit 1
+          fi
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/build.gradle.kts
           git commit -m "chore: bump version to ${NEW_NAME} (${NEW_CODE}) [skip ci]"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          if ! git push origin "HEAD:${GITHUB_REF_NAME}"; then
+            echo "::error::The branch advanced while publishing the release commit. No release was created; run the release again from the latest branch commit."
+            exit 1
+          fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub release
