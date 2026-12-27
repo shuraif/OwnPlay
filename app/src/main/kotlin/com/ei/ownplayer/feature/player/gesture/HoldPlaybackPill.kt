@@ -38,6 +38,7 @@ import java.util.Locale
 fun HoldPlaybackPill(
     direction: PlaybackDirection,
     speed: Float,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val speedOptions = HOLD_PLAYBACK_SPEEDS
@@ -49,12 +50,15 @@ fun HoldPlaybackPill(
     AnimatedVisibility(visible = true, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(40.dp))
+                .clip(RoundedCornerShape(if (compact) 18.dp else 28.dp))
                 .background(Surface1.copy(alpha = 0.92f))
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(
+                    horizontal = if (compact) 8.dp else 14.dp,
+                    vertical = if (compact) 6.dp else 12.dp,
+                )
                 .semantics { contentDescription = directionLabel },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -63,28 +67,38 @@ fun HoldPlaybackPill(
             ) {
                 speedOptions.forEach { option ->
                     val selected = option == speed
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
+                    ) {
                         Text(
                             text = stringResource(R.string.player_hold_speed_option, option.toSpeedText()),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
                             color = if (selected) Accent else OnBlack,
                         )
                         Box(
                             Modifier
-                                .size(5.dp)
+                                .size(if (compact) 4.dp else 6.dp)
                                 .background(if (selected) Accent else OnBlack.copy(alpha = 0.35f), CircleShape),
                         )
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(
                     imageVector = if (direction == PlaybackDirection.REWIND) Icons.Filled.FastRewind else Icons.Filled.FastForward,
                     contentDescription = null,
                     tint = OnBlack,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(if (compact) 16.dp else 20.dp),
                 )
-                Text(directionLabel, style = TabularNumbers, color = OnBlack)
+                Text(
+                    directionLabel,
+                    style = if (compact) MaterialTheme.typography.labelMedium else TabularNumbers,
+                    color = OnBlack,
+                )
             }
         }
     }

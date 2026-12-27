@@ -332,7 +332,7 @@ fun PlayerScreen(
             PlayerControls(state, onAction, onBack)
         }
 
-        if (!state.inPip) Indicators(state, onAction, viewSize.height)
+        if (!state.inPip) Indicators(state, onAction, viewSize)
 
         state.error?.let { error ->
             Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -489,16 +489,18 @@ private fun pinch(state: PlayerUiState, view: IntSize, d: PinchDelta): ZoomValue
 }
 
 @Composable
-private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -> Unit, viewHeightPx: Int) {
+private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -> Unit, viewSize: IntSize) {
     state.heldPlayback?.let { held ->
-        val topOffset = with(LocalDensity.current) { (viewHeightPx * 0.2f).toDp() }
+        val topOffset = with(LocalDensity.current) { (viewSize.height * 0.2f).toDp() }
+        val compact = viewSize.width > viewSize.height
         HoldPlaybackPill(
             direction = held.direction,
             speed = held.speed,
+            compact = compact,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = topOffset)
-                .fillMaxWidth(0.5f),
+                .fillMaxWidth(if (compact) 0.42f else 0.5f),
         )
     }
     state.levelIndicator?.let { indicator ->
