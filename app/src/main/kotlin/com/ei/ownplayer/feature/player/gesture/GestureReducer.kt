@@ -3,6 +3,7 @@ package com.ei.ownplayer.feature.player.gesture
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Pure reducer for the gesture state machine. No Compose, no Android: see `GestureReducerTest`. */
 object GestureReducer {
@@ -22,12 +23,22 @@ object GestureReducer {
             )
         }
         is GestureEvent.Move -> onMove(state, event.position, config)
+        GestureEvent.LongPress -> when (state) {
+            is GestureState.Pending -> if (state.start.x < config.widthPx / 2f) {
+                Transition(GestureState.Horizontal)
+            } else {
+                val hold = GestureState.HoldPlayback(state.start, INITIAL_HOLD_SPEED_INDEX)
+                Transition(hold, hold.effect())
+            }
+            else -> Transition(state)
+        }
         GestureEvent.SecondPointerDown -> onSecondPointer(state)
         GestureEvent.AllUp -> Transition(
             GestureState.Idle,
             when (state) {
                 is GestureState.Pending -> GestureEffect.Tap(state.start)
                 is GestureState.Brightness, is GestureState.Volume -> GestureEffect.LevelGestureEnded
+                is GestureState.HoldPlayback -> GestureEffect.HoldPlaybackEnded
                 // Releasing exactly where the scrub started is "no seek": playback carried on meanwhile.
                 is GestureState.Seek ->
                     if (state.targetMs == state.startPositionMs) GestureEffect.SeekCancelled else GestureEffect.SeekCommit(state.targetMs)
@@ -42,6 +53,8 @@ object GestureReducer {
         GestureState.Idle, GestureState.Cancelled, GestureState.Zoom -> Transition(state)
         is GestureState.Brightness, is GestureState.Volume ->
             Transition(GestureState.Zoom, listOf(GestureEffect.LevelGestureEnded, GestureEffect.ZoomStarted))
+        is GestureState.HoldPlayback ->
+            Transition(GestureState.Zoom, listOf(GestureEffect.HoldPlaybackEnded, GestureEffect.ZoomStarted))
         is GestureState.Seek -> Transition(GestureState.Zoom, listOf(GestureEffect.SeekCancelled, GestureEffect.ZoomStarted))
         else -> Transition(GestureState.Zoom, GestureEffect.ZoomStarted)
     }
@@ -53,8 +66,21 @@ object GestureReducer {
         is GestureState.Volume ->
             Transition(state, GestureEffect.VolumeChanged(levelAt(state.startValue, state.start, p, config, config.volumeMax)))
         is GestureState.Seek -> seekTransition(state, p, config)
+        is GestureState.HoldPlayback -> {
+            val index = (INITIAL_HOLD_SPEED_INDEX + ((p.x - state.start.x) / config.speedStepPx).roundToInt())
+                .coerceIn(HOLD_PLAYBACK_SPEEDS.indices)
+            if (index == state.speedIndex) {
+                Transition(state)
+            } else {
+                val hold = state.copy(speedIndex = index)
+                Transition(hold, hold.effect())
+            }
+        }
         else -> Transition(state)
     }
+
+    private fun GestureState.HoldPlayback.effect() =
+        GestureEffect.HoldPlaybackChanged(HOLD_PLAYBACK_SPEEDS[speedIndex])
 
     private fun onPendingMove(state: GestureState.Pending, p: Point, config: GestureConfig): Transition {
         val dx = p.x - state.start.x
@@ -94,6 +120,8 @@ object GestureReducer {
     /** True when moving from [previous] to [next] percent reaches or crosses 0, 50 or 100: a haptic tick. */
     fun crossedDetent(previous: Int, next: Int): Boolean =
         DETENTS.any { d -> (previous < d && next >= d) || (previous > d && next <= d) }
+
+    private const val INITIAL_HOLD_SPEED_INDEX = 1
 
     /**
      * Touches starting inside the system-gesture insets, or within [edgePx] of the top/bottom, are left to the

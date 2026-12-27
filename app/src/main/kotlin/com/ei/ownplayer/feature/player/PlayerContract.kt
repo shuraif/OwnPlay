@@ -74,6 +74,8 @@ data class PlayerUiState(
     /** False when the device refused `LoudnessEnhancer`; volume then stops at 100%. */
     val boostAvailable: Boolean = true,
     val speed: Float = 1f,
+    /** Non-null during a temporary left/right hold gesture. */
+    val heldPlayback: HeldPlaybackState? = null,
     val audioTracks: List<TrackOption> = emptyList(),
     val subtitleTracks: List<TrackOption> = emptyList(),
     val subtitlesOff: Boolean = false,
@@ -120,6 +122,9 @@ data class ScrubState(val targetMs: Long, val deltaMs: Long)
 @Immutable
 data class LevelIndicatorState(val kind: LevelKind, val percent: Int)
 
+@Immutable
+data class HeldPlaybackState(val speed: Float)
+
 sealed interface PlayerAction {
     data object TogglePlay : PlayerAction
     data object ToggleControls : PlayerAction
@@ -163,6 +168,8 @@ sealed interface PlayerAction {
     /** Skip tutorial: end it now; it is not shown again (Settings can bring it back). */
     data object TutorialSkip : PlayerAction
     data class SetSpeed(val speed: Float) : PlayerAction
+    data class HoldPlaybackChanged(val speed: Float) : PlayerAction
+    data object HoldPlaybackEnded : PlayerAction
     data class SelectAudio(val option: TrackOption) : PlayerAction
     /** `null` turns subtitles off. */
     data class SelectSubtitle(val option: TrackOption?) : PlayerAction

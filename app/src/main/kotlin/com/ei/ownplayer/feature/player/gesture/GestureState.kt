@@ -9,7 +9,10 @@ data class GestureConfig(
     val touchSlopPx: Float,
     /** Highest volume level: 1 (100%), or 2 (200%) when the software boost is available. */
     val volumeMax: Float = 1f,
+    val speedStepPx: Float = 48f,
 )
+
+val HOLD_PLAYBACK_SPEEDS = listOf(1f, 1.5f, 2f, 2.5f, 3f, 4f)
 
 /** States of the axis-locked gesture state machine (CLAUDE.md §5.2.1). */
 sealed interface GestureState {
@@ -39,6 +42,11 @@ sealed interface GestureState {
     /** Locked to the horizontal axis but the duration is unknown, so there is nothing to scrub. */
     data object Horizontal : GestureState
 
+    data class HoldPlayback(
+        val start: Point,
+        val speedIndex: Int,
+    ) : GestureState
+
     /** Two or more fingers: pinch-zoom and two-finger pan, locked until every finger lifts. */
     data object Zoom : GestureState
 
@@ -62,6 +70,8 @@ sealed interface GestureEvent {
 
     data object SecondPointerDown : GestureEvent
 
+    data object LongPress : GestureEvent
+
     data object AllUp : GestureEvent
 }
 
@@ -75,6 +85,9 @@ sealed interface GestureEffect {
     data class BrightnessChanged(val value: Float) : GestureEffect
     data class VolumeChanged(val value: Float) : GestureEffect
     data object LevelGestureEnded : GestureEffect
+
+    data class HoldPlaybackChanged(val speed: Float) : GestureEffect
+    data object HoldPlaybackEnded : GestureEffect
 
     /** The scrub target moved; [deltaMs] is the effective offset from where the drag started. */
     data class SeekChanged(val targetMs: Long, val deltaMs: Long) : GestureEffect

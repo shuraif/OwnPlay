@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,6 +87,7 @@ import com.ei.ownplayer.feature.player.gesture.BrightnessController
 import com.ei.ownplayer.feature.player.gesture.GestureEffect
 import com.ei.ownplayer.feature.player.gesture.GestureInputs
 import com.ei.ownplayer.feature.player.gesture.GestureOverlay
+import com.ei.ownplayer.feature.player.gesture.HoldPlaybackPill
 import com.ei.ownplayer.feature.player.gesture.LevelIndicator
 import com.ei.ownplayer.feature.player.gesture.LevelKind
 import com.ei.ownplayer.feature.player.gesture.PinchDelta
@@ -329,7 +332,7 @@ fun PlayerScreen(
             PlayerControls(state, onAction, onBack)
         }
 
-        if (!state.inPip) Indicators(state, onAction)
+        if (!state.inPip) Indicators(state, onAction, viewSize)
 
         state.error?.let { error ->
             Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -437,6 +440,7 @@ private fun PlayerGestures(
             volume = { currentState.volumeLevel },
             position = { player?.currentPosition ?: 0L },
             duration = { player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L },
+            isPlaying = { currentState.isPlaying },
             volumeMax = { if (currentState.boostAvailable) AudioBoostMath.MAX_LEVEL else 1f },
         )
     }
@@ -454,6 +458,8 @@ private fun PlayerGestures(
                 }
                 is GestureEffect.VolumeChanged -> onAction(PlayerAction.VolumeGesture(effect.value))
                 GestureEffect.LevelGestureEnded -> onAction(PlayerAction.LevelGestureEnded)
+                is GestureEffect.HoldPlaybackChanged -> onAction(PlayerAction.HoldPlaybackChanged(effect.speed))
+                GestureEffect.HoldPlaybackEnded -> onAction(PlayerAction.HoldPlaybackEnded)
                 is GestureEffect.SeekChanged -> onAction(PlayerAction.ScrubChanged(effect.targetMs, effect.deltaMs))
                 is GestureEffect.SeekCommit -> onAction(PlayerAction.ScrubCommit(effect.targetMs))
                 GestureEffect.SeekCancelled -> onAction(PlayerAction.ScrubCancelled)
@@ -482,7 +488,19 @@ private fun pinch(state: PlayerUiState, view: IntSize, d: PinchDelta): ZoomValue
 }
 
 @Composable
-private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -> Unit, viewSize: IntSize) {
+    state.heldPlayback?.let { held ->
+        val topOffset = with(LocalDensity.current) { (viewSize.height * 0.2f).toDp() }
+        val compact = viewSize.width > viewSize.height
+        HoldPlaybackPill(
+            speed = held.speed,
+            compact = compact,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topOffset)
+                .fillMaxWidth(if (compact) 0.42f else 0.62f),
+        )
+    }
     state.levelIndicator?.let { indicator ->
         LevelIndicator(
             visible = true,

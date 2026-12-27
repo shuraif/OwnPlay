@@ -122,6 +122,7 @@ class PlayerViewModel @Inject constructor(
     private var aspectLabelJob: Job? = null
     private var unlockHideJob: Job? = null
     private var subtitleDelayJob: Job? = null
+    private var heldPlaybackWasPlaying = false
     private var scrubbing = false
     private var seekWhileDragging = true
     private val seekThrottle = SeekThrottle(LIVE_SEEK_INTERVAL_MS)
@@ -654,6 +655,8 @@ class PlayerViewModel @Inject constructor(
                 if (action.sheet == null) scheduleHide() else hideJob?.cancel()
             }
             is PlayerAction.SetSpeed -> setSpeed(action.speed)
+            is PlayerAction.HoldPlaybackChanged -> setHeldPlayback(action.speed)
+            PlayerAction.HoldPlaybackEnded -> endHeldPlayback()
             is PlayerAction.SelectAudio -> selectTrack(C.TRACK_TYPE_AUDIO, action.option)
             is PlayerAction.SelectSubtitle -> selectTrack(C.TRACK_TYPE_TEXT, action.option)
             is PlayerAction.AddSubtitleFile -> viewModelScope.launch { addSubtitle(action.uri) }
@@ -814,6 +817,24 @@ class PlayerViewModel @Inject constructor(
         _player.value?.playbackParameters = PlaybackParameters(clamped, 1f) // pitch kept (Sonic time-stretch)
         _state.update { it.copy(speed = clamped) }
         if (rememberSpeed) viewModelScope.launch { settings.setDefaultSpeed(clamped) }
+    }
+
+    private fun setHeldPlayback(speed: Float) {
+        val player = _player.value ?: return
+        val clampedSpeed = speed.coerceIn(1f, 4f)
+        if (_state.value.heldPlayback == null) heldPlaybackWasPlaying = player.isPlaying
+        _state.update { it.copy(heldPlayback = HeldPlaybackState(clampedSpeed)) }
+        player.playbackParameters = PlaybackParameters(clampedSpeed, 1f)
+        if (heldPlaybackWasPlaying) player.play()
+    }
+
+    private fun endHeldPlayback() {
+        val player = _player.value
+        if (_state.value.heldPlayback == null) return
+        _state.update { it.copy(heldPlayback = null) }
+        player?.playbackParameters = PlaybackParameters(1f, 1f)
+        if (heldPlaybackWasPlaying) player?.play()
+        heldPlaybackWasPlaying = false
     }
 
     // ---------------- tracks ----------------
@@ -1078,6 +1099,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        endHeldPlayback()
         // Boost resets when leaving the player unless "Keep boost" is on (§5.2.3); the volume level itself stays.
         val resetBoost = !keepBoost && _state.value.volumeLevel > 1f
         _player.value?.removeListener(listener)
@@ -1115,4 +1137,5 @@ class PlayerViewModel @Inject constructor(
         const val SELECT_RETRIES = 20
         const val SELECT_RETRY_MS = 150L
     }
+
 }
