@@ -15,6 +15,7 @@ import com.ei.ownplayer.feature.player.gesture.TapZone
 import com.ei.ownplayer.feature.player.gesture.TutorialProgress
 import com.ei.ownplayer.feature.player.gesture.ZoomValues
 import com.ei.ownplayer.feature.player.surface.AspectMode
+import com.ei.ownplayer.feature.player.surface.ScreenRotationMode
 import com.ei.ownplayer.playback.PlayerError
 
 @Immutable
@@ -63,6 +64,7 @@ data class PlayerUiState(
     val timeDisplay: TimeDisplay = TimeDisplay.TOTAL,
     /** Non-null for 1 s after the aspect changes; the string resource of the label to flash. */
     @StringRes val aspectLabel: Int? = null,
+    @StringRes val rotationLabel: Int? = null,
     val locked: Boolean = false,
     /** Non-null while the step-by-step gesture tutorial runs; gestures stay on so each step can be practised. */
     val tutorial: TutorialProgress? = null,
@@ -86,7 +88,7 @@ data class PlayerUiState(
     val subtitleDelaySupported: Boolean = false,
     val sheet: PlayerSheet? = null,
     /** Requested orientation override from the rotate button, or `null` to follow the video's aspect ratio. */
-    val forcedLandscape: Boolean? = null,
+    val rotationMode: ScreenRotationMode? = null,
     /** Non-null while the "partial file" warning is showing; playback has not started yet. */
     val partialWarning: PartialFile? = null,
 

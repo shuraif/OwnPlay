@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.ScreenLockLandscape
+import androidx.compose.material.icons.filled.ScreenLockPortrait
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -77,6 +79,7 @@ import com.ei.ownplayer.feature.player.PlayerAction
 import com.ei.ownplayer.feature.player.PlayerSheet
 import com.ei.ownplayer.feature.player.PlayerUiState
 import com.ei.ownplayer.feature.player.sheets.formatSpeed
+import com.ei.ownplayer.feature.player.surface.ScreenRotationMode
 import com.ei.ownplayer.ui.theme.Accent
 import com.ei.ownplayer.ui.theme.Divider
 import com.ei.ownplayer.ui.theme.OnBlack
@@ -147,7 +150,7 @@ private fun BottomRow(state: PlayerUiState, onAction: (PlayerAction) -> Unit, wi
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (wide) SpeedChip(state, onAction)
             if (state.pipAvailable) PipButton(onAction)
-            RotateButton(onAction)
+            RotateButton(state, onAction)
         }
     }
 }
@@ -167,9 +170,14 @@ private fun PipButton(onAction: (PlayerAction) -> Unit) {
 }
 
 @Composable
-private fun RotateButton(onAction: (PlayerAction) -> Unit) {
+private fun RotateButton(state: PlayerUiState, onAction: (PlayerAction) -> Unit) {
+    val icon = when (state.rotationMode) {
+        ScreenRotationMode.LANDSCAPE -> Icons.Filled.ScreenLockLandscape
+        ScreenRotationMode.PORTRAIT -> Icons.Filled.ScreenLockPortrait
+        ScreenRotationMode.AUTO, null -> Icons.Filled.ScreenRotation
+    }
     IconButton(onClick = { onAction(PlayerAction.ToggleRotation) }, Modifier.size(ControlSize)) {
-        Icon(Icons.Filled.ScreenRotation, stringResource(R.string.player_rotate), tint = OnBlack)
+        Icon(icon, stringResource(R.string.player_rotate), tint = OnBlack)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.ei.ownplayer.feature.player
 
+import com.ei.ownplayer.feature.player.surface.ScreenRotationMode
 import com.ei.ownplayer.feature.player.surface.VideoRotation
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -34,19 +35,22 @@ class VideoRotationTest {
     @Test fun `square video has nothing to compare`() =
         assertEquals(0, VideoRotation.unapplied(1080, 1080, 90, 1080, 1080))
 
-    @Test fun `rotate button on a landscape video forces portrait then returns to automatic`() {
-        assertEquals(false, VideoRotation.nextForcedLandscape(null, 1920, 1080))
-        assertEquals(null, VideoRotation.nextForcedLandscape(false, 1920, 1080))
+    @Test fun `rotate button on a landscape video cycles portrait, auto, then landscape`() {
+        assertEquals(ScreenRotationMode.PORTRAIT, VideoRotation.nextRotationMode(null, 1920, 1080))
+        assertEquals(ScreenRotationMode.AUTO, VideoRotation.nextRotationMode(ScreenRotationMode.PORTRAIT, 1920, 1080))
+        assertEquals(ScreenRotationMode.LANDSCAPE, VideoRotation.nextRotationMode(ScreenRotationMode.AUTO, 1920, 1080))
+        assertEquals(ScreenRotationMode.PORTRAIT, VideoRotation.nextRotationMode(ScreenRotationMode.LANDSCAPE, 1920, 1080))
     }
 
-    @Test fun `rotate button on a portrait video forces landscape then returns to automatic`() {
-        assertEquals(true, VideoRotation.nextForcedLandscape(null, 1080, 1920))
-        assertEquals(null, VideoRotation.nextForcedLandscape(true, 1080, 1920))
+    @Test fun `rotate button on a portrait video cycles landscape, portrait, then auto`() {
+        assertEquals(ScreenRotationMode.LANDSCAPE, VideoRotation.nextRotationMode(null, 1080, 1920))
+        assertEquals(ScreenRotationMode.PORTRAIT, VideoRotation.nextRotationMode(ScreenRotationMode.LANDSCAPE, 1080, 1920))
+        assertEquals(ScreenRotationMode.AUTO, VideoRotation.nextRotationMode(ScreenRotationMode.PORTRAIT, 1080, 1920))
     }
 
     @Test fun `rotate button uses the displayed size for a portrait camera clip`() {
         val (w, h) = VideoRotation.displayed(3840, 2160, unappliedRotation = 90)
-        assertEquals(true, VideoRotation.nextForcedLandscape(null, w, h))
+        assertEquals(ScreenRotationMode.LANDSCAPE, VideoRotation.nextRotationMode(null, w, h))
     }
 
     @Test fun `displayed size swaps for quarter turns only`() {

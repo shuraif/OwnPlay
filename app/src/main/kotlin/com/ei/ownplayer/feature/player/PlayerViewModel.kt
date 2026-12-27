@@ -13,6 +13,7 @@ import com.ei.ownplayer.feature.player.gesture.TutorialStep
 import com.ei.ownplayer.feature.player.gesture.TutorialProgress
 import com.ei.ownplayer.feature.player.gesture.TutorialEvent
 import com.ei.ownplayer.feature.player.surface.AspectMode
+import com.ei.ownplayer.feature.player.surface.ScreenRotationMode
 import com.ei.ownplayer.feature.player.surface.VideoRotation
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -120,6 +121,7 @@ class PlayerViewModel @Inject constructor(
     private var seekModeResetJob: Job? = null
     private var doubleTapHideJob: Job? = null
     private var aspectLabelJob: Job? = null
+    private var rotationLabelJob: Job? = null
     private var unlockHideJob: Job? = null
     private var subtitleDelayJob: Job? = null
     private var heldPlaybackWasPlaying = false
@@ -644,10 +646,17 @@ class PlayerViewModel @Inject constructor(
                 showControls()
             }
             PlayerAction.LockedTouch -> showUnlock()
-            PlayerAction.ToggleRotation -> _state.update {
-                // First press flips away from the video's natural orientation; the next one returns to automatic.
-                val (w, h) = VideoRotation.displayed(it.videoWidth, it.videoHeight, it.unappliedRotation)
-                it.copy(forcedLandscape = VideoRotation.nextForcedLandscape(it.forcedLandscape, w, h))
+            PlayerAction.ToggleRotation -> {
+                val (w, h) = VideoRotation.displayed(_state.value.videoWidth, _state.value.videoHeight, _state.value.unappliedRotation)
+                val next = VideoRotation.nextRotationMode(_state.value.rotationMode, w, h)
+                _state.update { it.copy(rotationMode = next) }
+                flashRotationLabel(
+                    when (next) {
+                        ScreenRotationMode.LANDSCAPE -> R.string.rotation_landscape
+                        ScreenRotationMode.PORTRAIT -> R.string.rotation_portrait
+                        ScreenRotationMode.AUTO -> R.string.rotation_auto
+                    },
+                )
             }
             PlayerAction.TutorialNext -> _state.value.tutorial?.let { updateTutorial(TutorialSteps.next(it)) }
             PlayerAction.TutorialSkip -> _state.value.tutorial?.let { updateTutorial(TutorialSteps.skipAll(it)) }
@@ -773,6 +782,15 @@ class PlayerViewModel @Inject constructor(
         aspectLabelJob = viewModelScope.launch {
             delay(ASPECT_LABEL_MS)
             _state.update { it.copy(aspectLabel = null) }
+        }
+    }
+
+    private fun flashRotationLabel(@StringRes label: Int) {
+        _state.update { it.copy(rotationLabel = label) }
+        rotationLabelJob?.cancel()
+        rotationLabelJob = viewModelScope.launch {
+            delay(ASPECT_LABEL_MS)
+            _state.update { it.copy(rotationLabel = null) }
         }
     }
 

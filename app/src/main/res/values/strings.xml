@@ -195,6 +195,9 @@
     <string name="aspect_button_ratios">Ratios</string>
     <string name="aspect_button_ratios_desc">Auto, 4:3, 5:4, 16:9, 16:10, 1:1, 2.21:1, 2.35:1 and 2.39:1, for files stored with the wrong shape.</string>
     <string name="player_rotate">Rotate screen</string>
+    <string name="rotation_landscape">Landscape</string>
+    <string name="rotation_portrait">Portrait</string>
+    <string name="rotation_auto">Auto rotate</string>
     <string name="player_lock">Lock screen</string>
     <string name="player_unlock">Unlock</string>
     <string name="player_locked_toast">Screen locked</string>

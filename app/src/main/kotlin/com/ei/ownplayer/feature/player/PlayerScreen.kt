@@ -106,6 +106,7 @@ import com.ei.ownplayer.feature.player.sheets.DecoderSheet
 import com.ei.ownplayer.feature.player.sheets.SpeedSheet
 import com.ei.ownplayer.feature.player.sheets.SubtitleSheet
 import com.ei.ownplayer.feature.player.surface.AspectMode
+import com.ei.ownplayer.feature.player.surface.ScreenRotationMode
 import com.ei.ownplayer.feature.player.surface.SubtitleLayer
 import com.ei.ownplayer.feature.player.surface.VideoRotation
 import com.ei.ownplayer.feature.player.surface.VideoSurface
@@ -164,7 +165,7 @@ fun PlayerRoute(
         isPlaying = state.isPlaying,
         videoWidth = shownWidth,
         videoHeight = shownHeight,
-        forcedLandscape = state.forcedLandscape,
+        rotationMode = state.rotationMode,
     )
     val lockedToast = stringResource(R.string.player_locked_toast)
     // While locked, system Back only says so (§5.2.7); otherwise it leaves the player.
@@ -523,6 +524,11 @@ private fun BoxScope.Indicators(state: PlayerUiState, onAction: (PlayerAction) -
         visible = state.aspectLabel != null,
         modifier = Modifier.align(Alignment.Center),
     )
+    InfoPill(
+        text = state.rotationLabel?.let { stringResource(it) }.orEmpty(),
+        visible = state.rotationLabel != null,
+        modifier = Modifier.align(Alignment.Center),
+    )
     ResetZoomChip(
         visible = state.zoom.scale > 1f && !state.pinching && !state.locked,
         onReset = { onAction(PlayerAction.ResetZoom) },
@@ -622,7 +628,7 @@ private val CONTROLS_HEIGHT = 110.dp
  * and orientation chosen from the video's aspect ratio (or the rotate button). Everything is restored on exit.
  */
 @Composable
-private fun PlayerWindowEffects(isPlaying: Boolean, videoWidth: Int, videoHeight: Int, forcedLandscape: Boolean?) {
+private fun PlayerWindowEffects(isPlaying: Boolean, videoWidth: Int, videoHeight: Int, rotationMode: ScreenRotationMode?) {
     val activity = LocalContext.current.findActivity() ?: return
 
     DisposableEffect(activity) {
@@ -646,10 +652,11 @@ private fun PlayerWindowEffects(isPlaying: Boolean, videoWidth: Int, videoHeight
         onDispose { }
     }
 
-    DisposableEffect(videoWidth, videoHeight, forcedLandscape) {
-        val requested = when (forcedLandscape) {
-            true -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            false -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+    DisposableEffect(videoWidth, videoHeight, rotationMode) {
+        val requested = when (rotationMode) {
+            ScreenRotationMode.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ScreenRotationMode.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            ScreenRotationMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             null -> if (videoWidth > 0 && videoHeight > 0) orientationFor(videoWidth, videoHeight) else null
         }
         requested?.let { activity.requestedOrientation = it }
