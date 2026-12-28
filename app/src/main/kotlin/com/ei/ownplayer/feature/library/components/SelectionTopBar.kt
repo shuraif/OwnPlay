@@ -28,17 +28,31 @@ fun SelectionTopBar(
     allSelected: Boolean,
     onAction: (VideoActionsAction) -> Unit,
 ) {
+    SelectionTopBar(
+        count = count,
+        allSelected = allSelected,
+        onClear = { onAction(VideoActionsAction.ClearSelection) },
+        onToggleAll = { onAction(if (allSelected) VideoActionsAction.ClearSelection else VideoActionsAction.SelectAll) },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SelectionTopBar(
+    count: Int,
+    allSelected: Boolean,
+    onClear: () -> Unit,
+    onToggleAll: () -> Unit,
+) {
     TopAppBar(
         navigationIcon = {
-            IconButton(onClick = { onAction(VideoActionsAction.ClearSelection) }) {
+            IconButton(onClick = onClear) {
                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_clear_selection))
             }
         },
         title = { Text(pluralStringResource(R.plurals.selected_count, count, count)) },
         actions = {
-            // One button that flips: select all, and once everything is selected, deselect all (which also
-            // leaves selection mode, since the mode is "something is selected"). It must never disappear.
-            IconButton(onClick = { onAction(if (allSelected) VideoActionsAction.ClearSelection else VideoActionsAction.SelectAll) }) {
+            IconButton(onClick = onToggleAll) {
                 Icon(
                     imageVector = if (allSelected) Icons.Filled.Deselect else Icons.Filled.SelectAll,
                     contentDescription = stringResource(if (allSelected) R.string.action_deselect_all else R.string.action_select_all),

@@ -274,6 +274,30 @@
     <string name="rename_error_failed">Couldn\'t rename this file.</string>
     <string name="rename_done">Renamed to %s</string>
 
+    <!-- Folder actions -->
+    <string name="folder_rename_title">Rename folder</string>
+    <string name="folder_rename_label">Folder name</string>
+    <string name="folder_rename_error_invalid">A folder name can\'t contain / \\ : * ? " &lt; &gt; |</string>
+    <string name="folder_rename_error_too_long">That folder name is too long.</string>
+    <string name="folder_rename_error_exists">A folder with that name already exists.</string>
+    <string name="folder_rename_error_failed">Couldn\'t rename this folder.</string>
+    <string name="folder_rename_done">Renamed folder to %s</string>
+    <string name="folder_delete_done">Deleted %d videos from the selected folders</string>
+    <string name="folder_info_title">Folder info</string>
+    <string name="folder_info_summary">%1$d videos · %2$s</string>
+    <string name="folder_info_date">Newest video: %s</string>
+    <string name="folder_copied_done">Copied %1$d videos to %2$s</string>
+    <string name="folder_moved_done">Moved %1$d videos to %2$s</string>
+    <string name="folder_transfer_partial">Completed %1$d videos; %2$d could not be transferred</string>
+    <string name="folder_move_kept_originals">Copied %1$d videos to %2$s. The originals were kept</string>
+    <string name="folder_transfer_cancelled">Cancelled; %d videos completed</string>
+    <string name="folder_empty_actions">This folder is empty; file actions are unavailable.</string>
+    <string name="folder_copy_mode_title">Copy selected folders</string>
+    <string name="folder_move_mode_title">Move selected folders</string>
+    <string name="folder_transfer_mode_message">Keep each selected folder and the subfolder paths of its videos, or put only the videos in the destination. Only videos in OwnPlay\'s library are transferred.</string>
+    <string name="folder_transfer_mode_folders">Folders and subfolders</string>
+    <string name="folder_transfer_mode_videos">Videos only</string>
+
     <!-- Multi-select -->
     <plurals name="selected_count">
         <item quantity="one">%d selected</item>

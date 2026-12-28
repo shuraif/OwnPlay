@@ -1,5 +1,10 @@
 package com.ei.ownplayer.feature.library.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,13 +52,19 @@ import com.ei.ownplayer.ui.theme.OnBlack
 import com.ei.ownplayer.ui.theme.OnBlackMuted
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun FolderRow(
     folder: VideoFolder,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean? = null,
 ) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.action_select))
+            .background(if (selected == true) Accent.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val kind = remember(folder.path, folder.name) { FolderKindPolicy.of(folder.path, folder.name) }
@@ -90,6 +101,15 @@ fun FolderRow(
         if (folder.hasNew) {
             Spacer(Modifier.width(8.dp))
             NewBadge()
+        }
+        if (selected != null) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                contentDescription = stringResource(if (selected) R.string.cd_selected else R.string.cd_not_selected),
+                tint = if (selected) Accent else OnBlack,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }

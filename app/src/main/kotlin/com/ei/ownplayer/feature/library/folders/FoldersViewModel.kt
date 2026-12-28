@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import com.ei.ownplayer.core.common.Clock
 import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.data.settings.SettingsRepository
+import com.ei.ownplayer.data.media.MediaFileActions
+import com.ei.ownplayer.domain.repository.ProgressRepository
 import com.ei.ownplayer.domain.usecase.GetFoldersUseCase
 import com.ei.ownplayer.domain.usecase.ObserveLibraryUseCase
 import com.ei.ownplayer.domain.usecase.RefreshLibraryUseCase
@@ -25,20 +27,32 @@ class FoldersViewModel @Inject constructor(
     private val getFolders: GetFoldersUseCase,
     private val settings: SettingsRepository,
     private val clock: Clock,
+    fileActions: MediaFileActions,
+    progress: ProgressRepository,
 ) : ViewModel() {
 
     private val refreshing = MutableStateFlow(false)
+    private val library = observeLibrary().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val state: StateFlow<FoldersUiState> =
-        combine(observeLibrary(), settings.settings, refreshing) { videos, prefs, isRefreshing ->
+        combine(library, settings.settings, refreshing) { videos, prefs, isRefreshing ->
             FoldersUiState(
                 isLoading = false,
                 isRefreshing = isRefreshing,
                 folders = getFolders(videos, clock.nowSec(), prefs.newBadgeDays, prefs.folderSort),
                 sort = prefs.folderSort,
                 viewMode = prefs.folderViewMode,
+                selectionBarHintSeen = prefs.selectionBarHintSeen,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
+
+    val actions = FolderActionsController(
+        scope = viewModelScope,
+        files = fileActions,
+        progress = progress,
+        visibleFolders = { state.value.folders },
+        allVideos = { library.value },
+    )
 
     fun onAction(action: FoldersAction) {
         when (action) {
@@ -55,6 +69,7 @@ class FoldersViewModel @Inject constructor(
                 val next = if (state.value.viewMode == LibraryViewMode.LIST) LibraryViewMode.GRID else LibraryViewMode.LIST
                 settings.setFolderViewMode(next)
             }
+            FoldersAction.SelectionBarHintSeen -> viewModelScope.launch { settings.setSelectionBarHintSeen(true) }
         }
     }
 }
