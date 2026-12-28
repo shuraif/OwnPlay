@@ -11,7 +11,7 @@ enum class ResumeBehavior { ASK, AUTO, NEVER }
 /** What the player does when a video ends: move on to the next in the folder, stay on the last frame, or leave. */
 enum class AfterVideoEnds { PLAY_NEXT, STOP, BACK_TO_LIST }
 enum class LibraryViewMode { LIST, GRID }
-enum class FolderHierarchyMode { FLAT, TREE }
+enum class FolderHierarchyMode { FLAT, TREE, ALL_VIDEOS }
 enum class UnlockMode { TAP, LONG_PRESS }
 
 /** What the player's aspect button cycles through: Fit/Crop/Stretch/100%, or fixed ratios (4:3, 16:9, ...). */

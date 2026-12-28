@@ -7,8 +7,12 @@ import com.ei.ownplayer.core.common.Clock
 import com.ei.ownplayer.data.settings.FolderHierarchyMode
 import com.ei.ownplayer.data.settings.SettingsRepository
 import com.ei.ownplayer.data.media.MediaFileActions
+import com.ei.ownplayer.domain.model.FolderSort
+import com.ei.ownplayer.domain.model.FolderSortField
 import com.ei.ownplayer.domain.model.NewVideoPolicy
 import com.ei.ownplayer.domain.model.VideoItem
+import com.ei.ownplayer.domain.model.VideoSort
+import com.ei.ownplayer.domain.model.VideoSortField
 import com.ei.ownplayer.domain.repository.ProgressRepository
 import com.ei.ownplayer.domain.usecase.BuildFolderTreeUseCase
 import com.ei.ownplayer.domain.usecase.GetFoldersUseCase
@@ -44,13 +48,19 @@ class FoldersViewModel @Inject constructor(
             val now = clock.nowSec()
             val folders = getFolders(videos, now, prefs.newBadgeDays, prefs.folderSort)
             val isTree = prefs.folderHierarchyMode == FolderHierarchyMode.TREE
-            val comparator = videoComparator(prefs.videoSort)
+            val isAllVideos = prefs.folderHierarchyMode == FolderHierarchyMode.ALL_VIDEOS
             val videosByFolderId = if (isTree) {
+                val comparator = videoComparator(prefs.videoSort)
                 videos.groupBy(VideoItem::folderId).mapValues { (_, list) -> list.sortedWith(comparator) }
             } else {
                 emptyMap()
             }
-            val newVideoIds = if (isTree) {
+            val allVideos = if (isAllVideos) {
+                videos.sortedWith(videoComparator(prefs.folderSort.toVideoSort()))
+            } else {
+                emptyList()
+            }
+            val newVideoIds = if (isTree || isAllVideos) {
                 videos.filter { NewVideoPolicy.isNew(it, now, prefs.newBadgeDays) }.map { it.id }.toSet()
             } else {
                 emptySet()
@@ -64,6 +74,7 @@ class FoldersViewModel @Inject constructor(
                 hierarchyMode = prefs.folderHierarchyMode,
                 folderTree = buildFolderTree(folders, prefs.folderSort),
                 videosByFolderId = videosByFolderId,
+                allVideos = allVideos,
                 newVideoIds = newVideoIds,
                 selectionBarHintSeen = prefs.selectionBarHintSeen,
             )
@@ -93,4 +104,13 @@ class FoldersViewModel @Inject constructor(
             FoldersAction.SelectionBarHintSeen -> viewModelScope.launch { settings.setSelectionBarHintSeen(true) }
         }
     }
+}
+
+private fun FolderSort.toVideoSort(): VideoSort {
+    val videoField = when (field) {
+        FolderSortField.NAME, FolderSortField.VIDEO_COUNT -> VideoSortField.NAME
+        FolderSortField.DATE_ADDED -> VideoSortField.DATE
+        FolderSortField.TOTAL_SIZE -> VideoSortField.SIZE
+    }
+    return VideoSort(videoField, direction)
 }
