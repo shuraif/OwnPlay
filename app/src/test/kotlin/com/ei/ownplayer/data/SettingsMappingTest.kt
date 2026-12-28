@@ -62,6 +62,10 @@ class SettingsMappingTest {
         val settings = prefs.toSettings()
         assertEquals(LibraryViewMode.GRID, settings.folderViewMode)
         assertEquals(FolderHierarchyMode.TREE, settings.folderHierarchyMode)
+        assertEquals(
+            FolderHierarchyMode.ALL_VIDEOS,
+            mutablePreferencesOf(stringPreferencesKey("folderHierarchyMode") to "ALL_VIDEOS").toSettings().folderHierarchyMode,
+        )
         assertEquals(LibraryViewMode.LIST, settings.libraryViewMode)
         assertEquals(FolderHierarchyMode.FLAT, mutablePreferencesOf().toSettings().folderHierarchyMode)
         assertEquals(

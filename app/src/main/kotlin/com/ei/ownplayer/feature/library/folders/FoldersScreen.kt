@@ -23,12 +23,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ViewQuilt
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -171,7 +171,7 @@ fun FoldersScreen(
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
                     }
                     IconButton(onClick = { showViewAndSort = true }) {
-                        Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.action_view_and_sort))
+                        Icon(Icons.AutoMirrored.Filled.ViewQuilt, contentDescription = stringResource(R.string.action_view_and_sort))
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.action_settings))
@@ -195,6 +195,32 @@ fun FoldersScreen(
                         transitionKey = state.hierarchyMode,
                     ) { mode, hierarchyMode ->
                         when {
+                            hierarchyMode == FolderHierarchyMode.ALL_VIDEOS -> if (mode == LibraryViewMode.GRID) {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 160.dp),
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    gridItems(state.allVideos, key = { it.id }, contentType = { "video" }) { video ->
+                                        VideoGridCell(
+                                            video = video,
+                                            isNew = video.id in state.newVideoIds,
+                                            onClick = { onPlay(video) },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            } else {
+                                LazyColumn(Modifier.fillMaxSize()) {
+                                    items(state.allVideos, key = { it.id }, contentType = { "video" }) { video ->
+                                        VideoRow(
+                                            video = video,
+                                            isNew = video.id in state.newVideoIds,
+                                            onClick = { onPlay(video) },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            }
                             hierarchyMode == FolderHierarchyMode.TREE -> FolderTreeBrowser(
                                 roots = state.folderTree,
                                 currentNode = currentTreeNode,

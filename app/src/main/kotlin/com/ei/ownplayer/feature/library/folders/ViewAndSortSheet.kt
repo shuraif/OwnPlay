@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -87,7 +88,7 @@ fun ViewAndSortSheet(
             ) {
                 SectionColumn(
                     title = stringResource(R.string.view_sort_layout),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(2f),
                 ) {
                     Row(Modifier.fillMaxWidth()) {
                         OptionItem(
@@ -107,7 +108,7 @@ fun ViewAndSortSheet(
                 ColumnDivider()
                 SectionColumn(
                     title = stringResource(R.string.view_sort_hierarchy),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(3f),
                 ) {
                     Row(Modifier.fillMaxWidth()) {
                         OptionItem(
@@ -121,6 +122,12 @@ fun ViewAndSortSheet(
                             label = stringResource(R.string.view_sort_hierarchy_tree),
                             icon = Icons.Filled.AccountTree,
                             onClick = { onHierarchyModeChange(FolderHierarchyMode.TREE) },
+                        )
+                        OptionItem(
+                            selected = hierarchyMode == FolderHierarchyMode.ALL_VIDEOS,
+                            label = stringResource(R.string.view_sort_hierarchy_videos),
+                            icon = Icons.Filled.VideoLibrary,
+                            onClick = { onHierarchyModeChange(FolderHierarchyMode.ALL_VIDEOS) },
                         )
                     }
                 }

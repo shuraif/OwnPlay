@@ -57,6 +57,7 @@
     <string name="view_sort_hierarchy">View mode</string>
     <string name="view_sort_hierarchy_flat">Flat</string>
     <string name="view_sort_hierarchy_tree">Tree</string>
+    <string name="view_sort_hierarchy_videos">Videos</string>
     <string name="sort_order">Order</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>

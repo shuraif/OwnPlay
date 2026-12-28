@@ -18,6 +18,7 @@ data class FoldersUiState(
     val hierarchyMode: FolderHierarchyMode = FolderHierarchyMode.FLAT,
     val folderTree: List<FolderTreeNode> = emptyList(),
     val videosByFolderId: Map<Long, List<VideoItem>> = emptyMap(),
+    val allVideos: List<VideoItem> = emptyList(),
     val newVideoIds: Set<Long> = emptySet(),
     val selectionBarHintSeen: Boolean = true,
 )
