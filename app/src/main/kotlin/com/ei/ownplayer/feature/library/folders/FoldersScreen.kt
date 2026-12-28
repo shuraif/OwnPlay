@@ -73,6 +73,7 @@ import com.ei.ownplayer.feature.library.components.SortSheet
 import com.ei.ownplayer.feature.library.components.ViewModeTransition
 import com.ei.ownplayer.feature.library.components.description
 import com.ei.ownplayer.feature.library.components.labelRes
+import com.ei.ownplayer.feature.library.components.sharedInViewSwitch
 import com.ei.ownplayer.ui.components.BlackScaffold
 import com.ei.ownplayer.ui.components.BlackTopBar
 import com.ei.ownplayer.ui.components.EmptyState
@@ -199,9 +200,13 @@ fun FoldersScreen(
                 if (empty) {
                     EmptyState(stringResource(R.string.empty_folders))
                 } else {
-                    ViewModeTransition(state.viewMode, Modifier.fillMaxSize()) { mode ->
+                    ViewModeTransition(
+                        viewMode = state.viewMode,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionKey = state.hierarchyMode,
+                    ) { mode, hierarchyMode ->
                         when {
-                            isTree -> FolderTreeBrowser(
+                            hierarchyMode == FolderHierarchyMode.TREE -> FolderTreeBrowser(
                                 roots = state.folderTree,
                                 currentNode = currentTreeNode,
                                 currentPath = currentTreePath,
@@ -377,10 +382,22 @@ private fun FolderTreeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val kind = remember(node.path, node.name) { FolderKindPolicy.of(node.path, node.name) }
-        FolderIcon(kind, stringResource(kind.description()))
+        val sharedKey = node.sharedFolderKey()
+        FolderIcon(
+            kind,
+            stringResource(kind.description()),
+            modifier = Modifier.sharedInViewSwitch("folder-icon-$sharedKey"),
+        )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(node.name, style = MaterialTheme.typography.bodyLarge, color = OnBlack, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                node.name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = OnBlack,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.sharedInViewSwitch("folder-name-$sharedKey"),
+            )
             Text(node.path, style = MaterialTheme.typography.bodySmall, color = OnBlackMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 pluralStringResource(R.plurals.video_count, node.videoCount, node.videoCount),
@@ -417,8 +434,21 @@ private fun FolderTreeCell(
         verticalArrangement = Arrangement.Center,
     ) {
         val kind = remember(node.path, node.name) { FolderKindPolicy.of(node.path, node.name) }
-        FolderIcon(kind, stringResource(kind.description()), size = 72.dp)
-        Text(node.name, style = MaterialTheme.typography.bodyMedium, color = OnBlack, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val sharedKey = node.sharedFolderKey()
+        FolderIcon(
+            kind,
+            stringResource(kind.description()),
+            modifier = Modifier.sharedInViewSwitch("folder-icon-$sharedKey"),
+            size = 72.dp,
+        )
+        Text(
+            node.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = OnBlack,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.sharedInViewSwitch("folder-name-$sharedKey"),
+        )
         Text(
             pluralStringResource(R.plurals.video_count, node.videoCount, node.videoCount),
             style = MaterialTheme.typography.bodySmall,
@@ -434,6 +464,9 @@ private fun FolderTreeCell(
         }
     }
 }
+
+private fun FolderTreeNode.sharedFolderKey(): String =
+    directFolders.singleOrNull()?.id?.toString() ?: "tree-$path"
 
 private fun findTreeNode(roots: List<FolderTreeNode>, path: String): FolderTreeNode? {
     if (path.isEmpty()) return null

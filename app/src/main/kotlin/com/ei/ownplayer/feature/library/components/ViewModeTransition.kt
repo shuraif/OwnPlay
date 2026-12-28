@@ -27,6 +27,8 @@ internal class ViewSwitchScope(val shared: SharedTransitionScope, val content: A
 
 internal val LocalViewSwitchScope = compositionLocalOf<ViewSwitchScope?> { null }
 
+private data class ViewModeTransitionTarget<T>(val viewMode: LibraryViewMode, val transitionKey: T)
+
 /**
  * Makes this element glide and resize from where it is in the list to where it is in the grid (or back) when the view
  * mode switches, as long as the row and the cell give it the same [key]. Everything not marked this way cross-fades.
@@ -48,9 +50,10 @@ internal fun Modifier.sharedInViewSwitch(key: Any): Modifier {
 }
 
 /**
- * Switches between the list and the grid when [viewMode] changes. Elements marked with [sharedInViewSwitch] (a folder's
- * icon, a video's thumbnail and each one's title) move and resize from their place in the old layout to their place in
- * the new one, so the items look as if they rearrange. The rest of each row or cell fades.
+ * Switches between the list and the grid when [viewMode] changes. The overload with [transitionKey] also animates
+ * changes to another part of the presented mode (such as Flat/Tree hierarchy). Elements marked with
+ * [sharedInViewSwitch] (a folder's icon, a video's thumbnail and each one's title) move and resize between states.
+ * The rest of each row or cell fades.
  *
  * Like every Compose animation it follows the system animation scale, so it is skipped when animations are off.
  * Scroll position is not carried between the two layouts.
@@ -62,15 +65,26 @@ fun ViewModeTransition(
     modifier: Modifier = Modifier,
     content: @Composable (LibraryViewMode) -> Unit,
 ) {
+    ViewModeTransition(viewMode, modifier, viewMode) { mode, _ -> content(mode) }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun <T> ViewModeTransition(
+    viewMode: LibraryViewMode,
+    modifier: Modifier = Modifier,
+    transitionKey: T,
+    content: @Composable (LibraryViewMode, T) -> Unit,
+) {
     SharedTransitionLayout(modifier) {
         AnimatedContent(
-            targetState = viewMode,
+            targetState = ViewModeTransitionTarget(viewMode, transitionKey),
             transitionSpec = { fadeIn(tween(FADE_IN_MS)).togetherWith(fadeOut(tween(FADE_OUT_MS))) },
             label = "viewMode",
-        ) { mode ->
+        ) { target ->
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalViewSwitchScope provides ViewSwitchScope(this@SharedTransitionLayout, this),
-            ) { content(mode) }
+            ) { content(target.viewMode, target.transitionKey) }
         }
     }
 }

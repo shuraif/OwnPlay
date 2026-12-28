@@ -47,11 +47,7 @@ class FoldersViewModel @Inject constructor(
                 sort = prefs.folderSort,
                 viewMode = prefs.folderViewMode,
                 hierarchyMode = prefs.folderHierarchyMode,
-                folderTree = if (prefs.folderHierarchyMode == FolderHierarchyMode.TREE) {
-                    buildFolderTree(folders, prefs.folderSort)
-                } else {
-                    emptyList()
-                },
+                folderTree = buildFolderTree(folders, prefs.folderSort),
                 selectionBarHintSeen = prefs.selectionBarHintSeen,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
