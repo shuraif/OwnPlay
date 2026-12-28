@@ -134,7 +134,12 @@ fun AppNavHost(
             LicencesScreen(onBack = { navController.popBackStack() })
             }
         }
-        composable<PlayerRoute> { entry ->
+        composable<PlayerRoute>(
+            enterTransition = { fadeIn(tween(150)) },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { fadeIn(tween(150)) },
+            popExitTransition = { ExitTransition.None },
+        ) { entry ->
             val external = entry.arguments?.getString("externalUri") != null
             ProvideNavScope(sharedLayout, this) {
             // The player is always the black palette, whatever theme the rest of the app uses: video sits on black.
