@@ -21,6 +21,7 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setLibraryViewMode(mode: LibraryViewMode) = edit { it[SettingsKeys.libraryViewMode] = mode.name }
     suspend fun setFolderViewMode(mode: LibraryViewMode) = edit { it[SettingsKeys.folderViewMode] = mode.name }
+    suspend fun setFolderHierarchyMode(mode: FolderHierarchyMode) = edit { it[SettingsKeys.folderHierarchyMode] = mode.name }
     suspend fun setFolderSort(sort: FolderSort) = edit { it[SettingsKeys.folderSort] = sort.encode() }
     suspend fun setVideoSort(sort: VideoSort) = edit { it[SettingsKeys.videoSort] = sort.encode() }
 
@@ -97,6 +98,7 @@ internal fun Preferences.toSettings(): Settings {
         keepBoost = this[SettingsKeys.keepBoost] ?: d.keepBoost,
         libraryViewMode = enum(SettingsKeys.libraryViewMode, d.libraryViewMode),
         folderViewMode = enum(SettingsKeys.folderViewMode, d.folderViewMode),
+        folderHierarchyMode = enum(SettingsKeys.folderHierarchyMode, d.folderHierarchyMode),
         folderSort = FolderSort.decode(this[SettingsKeys.folderSort]),
         videoSort = VideoSort.decode(this[SettingsKeys.videoSort]),
         newBadgeDays = (this[SettingsKeys.newBadgeDays] ?: d.newBadgeDays)

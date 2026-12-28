@@ -79,6 +79,7 @@ fun AppNavHost(
             ProvideNavScope(sharedLayout, this) {
             FoldersScreenRoute(
                 onOpenFolder = { id, name -> navController.navigate(FolderVideosRoute(id, name)) },
+                onPlay = { video -> navController.navigate(PlayerRoute(folderId = video.folderId, videoId = video.id)) },
                 onOpenSearch = { navController.navigate(SearchRoute) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
             )

@@ -41,7 +41,12 @@ fun <F> SortSheet(
     defaultDirection: (F) -> SortDirection,
     onDismiss: () -> Unit,
 ) {
-    BlackSidePanel(title = stringResource(R.string.sort_title), onDismiss = onDismiss) {
+    BlackSidePanel(
+        title = stringResource(R.string.sort_title),
+        onDismiss = onDismiss,
+        alignment = Alignment.TopEnd,
+        topPadding = 52.dp,
+    ) {
         PanelHeader(stringResource(R.string.sort_title), onDismiss)
         BlackDivider()
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {

@@ -29,6 +29,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -46,6 +47,8 @@ import com.ei.ownplayer.ui.theme.Surface1
 fun BlackSidePanel(
     title: String,
     onDismiss: () -> Unit,
+    alignment: Alignment = Alignment.CenterEnd,
+    topPadding: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -67,10 +70,16 @@ fun BlackSidePanel(
                 .background(Color.Black.copy(alpha = SCRIM_ALPHA))
                 .clickable(interactionSource = scrimTap, indication = null, onClick = onDismiss)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(PANEL_MARGIN),
-            contentAlignment = Alignment.CenterEnd,
+                .padding(
+                    start = PANEL_MARGIN,
+                    end = PANEL_MARGIN,
+                    top = PANEL_MARGIN + topPadding,
+                    bottom = PANEL_MARGIN,
+                ),
+            contentAlignment = alignment,
         ) {
             val landscape = maxWidth > maxHeight
+            val availableHeight = (maxHeight - topPadding).coerceAtLeast(160.dp)
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = Surface1,
@@ -80,7 +89,7 @@ fun BlackSidePanel(
                 modifier = Modifier
                     .width(minOf(PANEL_WIDTH, maxWidth))
                     // Full height beside a landscape picture; at most 70% of a portrait screen.
-                    .heightIn(max = if (landscape) maxHeight else maxHeight * PORTRAIT_MAX_HEIGHT)
+                    .heightIn(max = if (landscape) availableHeight else availableHeight * PORTRAIT_MAX_HEIGHT)
                     // Taps on the panel itself must not fall through to the scrim and dismiss it.
                     .pointerInput(Unit) { detectTapGestures { } }
                     .semantics { paneTitle = title },

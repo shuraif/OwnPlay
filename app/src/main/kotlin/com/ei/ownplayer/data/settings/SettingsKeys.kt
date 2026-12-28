@@ -19,6 +19,7 @@ internal object SettingsKeys {
     val keepBoost = booleanPreferencesKey("keepBoost")
     val libraryViewMode = stringPreferencesKey("libraryViewMode")
     val folderViewMode = stringPreferencesKey("folderViewMode")
+    val folderHierarchyMode = stringPreferencesKey("folderHierarchyMode")
     val folderSort = stringPreferencesKey("folderSort")
     val videoSort = stringPreferencesKey("videoSort")
     val newBadgeDays = intPreferencesKey("newBadgeDays")
