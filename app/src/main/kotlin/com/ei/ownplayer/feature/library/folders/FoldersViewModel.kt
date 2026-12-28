@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.ei.ownplayer.core.common.Clock
+import com.ei.ownplayer.data.settings.FolderHierarchyMode
 import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.data.settings.SettingsRepository
 import com.ei.ownplayer.data.media.MediaFileActions
 import com.ei.ownplayer.domain.repository.ProgressRepository
+import com.ei.ownplayer.domain.usecase.BuildFolderTreeUseCase
 import com.ei.ownplayer.domain.usecase.GetFoldersUseCase
 import com.ei.ownplayer.domain.usecase.ObserveLibraryUseCase
 import com.ei.ownplayer.domain.usecase.RefreshLibraryUseCase
@@ -25,6 +27,7 @@ class FoldersViewModel @Inject constructor(
     observeLibrary: ObserveLibraryUseCase,
     private val refreshLibrary: RefreshLibraryUseCase,
     private val getFolders: GetFoldersUseCase,
+    private val buildFolderTree: BuildFolderTreeUseCase,
     private val settings: SettingsRepository,
     private val clock: Clock,
     fileActions: MediaFileActions,
@@ -36,12 +39,19 @@ class FoldersViewModel @Inject constructor(
 
     val state: StateFlow<FoldersUiState> =
         combine(library, settings.settings, refreshing) { videos, prefs, isRefreshing ->
+            val folders = getFolders(videos, clock.nowSec(), prefs.newBadgeDays, prefs.folderSort)
             FoldersUiState(
                 isLoading = false,
                 isRefreshing = isRefreshing,
-                folders = getFolders(videos, clock.nowSec(), prefs.newBadgeDays, prefs.folderSort),
+                folders = folders,
                 sort = prefs.folderSort,
                 viewMode = prefs.folderViewMode,
+                hierarchyMode = prefs.folderHierarchyMode,
+                folderTree = if (prefs.folderHierarchyMode == FolderHierarchyMode.TREE) {
+                    buildFolderTree(folders, prefs.folderSort)
+                } else {
+                    emptyList()
+                },
                 selectionBarHintSeen = prefs.selectionBarHintSeen,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
@@ -68,6 +78,14 @@ class FoldersViewModel @Inject constructor(
             FoldersAction.ToggleViewMode -> viewModelScope.launch {
                 val next = if (state.value.viewMode == LibraryViewMode.LIST) LibraryViewMode.GRID else LibraryViewMode.LIST
                 settings.setFolderViewMode(next)
+            }
+            FoldersAction.ToggleHierarchyMode -> viewModelScope.launch {
+                val next = if (state.value.hierarchyMode == FolderHierarchyMode.FLAT) {
+                    FolderHierarchyMode.TREE
+                } else {
+                    FolderHierarchyMode.FLAT
+                }
+                settings.setFolderHierarchyMode(next)
             }
             FoldersAction.SelectionBarHintSeen -> viewModelScope.launch { settings.setSelectionBarHintSeen(true) }
         }

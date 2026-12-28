@@ -11,6 +11,7 @@ enum class ResumeBehavior { ASK, AUTO, NEVER }
 /** What the player does when a video ends: move on to the next in the folder, stay on the last frame, or leave. */
 enum class AfterVideoEnds { PLAY_NEXT, STOP, BACK_TO_LIST }
 enum class LibraryViewMode { LIST, GRID }
+enum class FolderHierarchyMode { FLAT, TREE }
 enum class UnlockMode { TAP, LONG_PRESS }
 
 /** What the player's aspect button cycles through: Fit/Crop/Stretch/100%, or fixed ratios (4:3, 16:9, ...). */
@@ -48,6 +49,8 @@ data class Settings(
     val libraryViewMode: LibraryViewMode = LibraryViewMode.LIST,
     /** Not in the §5.5 key list; list or grid for the folders screen, kept apart from the videos' [libraryViewMode]. */
     val folderViewMode: LibraryViewMode = LibraryViewMode.LIST,
+    /** Flat folder list or path-based tree; independent of [folderViewMode]. */
+    val folderHierarchyMode: FolderHierarchyMode = FolderHierarchyMode.FLAT,
     val folderSort: FolderSort = FolderSort(),
     val videoSort: VideoSort = VideoSort(),
     val newBadgeDays: Int = NewVideoPolicy.DEFAULT_WINDOW_DAYS,

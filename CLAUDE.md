@@ -427,6 +427,10 @@ data class VideoFolder(val id: Long, val name: String, val path: String,
 #### 5.1.3 Folder list screen
 - Row: folder icon, name, path (secondary), **video count**, total size, and a **`NEW` badge**
   (small outlined pill, accent colour) if the folder contains ≥1 NEW video.
+- Folder hierarchy is independently selectable as **Flat** (the default bucket list) or **Tree**. Tree mode rebuilds
+  only video-containing branches from MediaStore `RELATIVE_PATH`; List uses hierarchical drill-down with breadcrumbs,
+  while Grid shows the current level and supports the same parent navigation. A directory with both direct videos and
+  descendants shows both, and directory counts include videos in descendants.
 - **NEW definition:** `dateAddedSec` within the last **7 days** AND no Room progress row (never opened).
   The badge clears per-video the first time it is opened. The window (1/3/7/30 days) is a setting.
 - Sort: Name, Date added (folder's newest video), Video count, Total size; ascending/descending.
@@ -730,7 +734,8 @@ data class PlaybackProgressEntity(
 
 #### DataStore Preferences (`settings`)
 `decoderMode`, `backgroundPlay`, `allowPassthrough`, `resumeBehavior`, `seekStepSec`, `defaultSpeed`,
-`rememberSpeed`, `rememberBrightness`, `lastBrightness`, `keepBoost`, `libraryViewMode`, `folderSort`,
+`rememberSpeed`, `rememberBrightness`, `lastBrightness`, `keepBoost`, `libraryViewMode`, `folderViewMode`,
+`folderHierarchyMode`, `folderSort`,
 `videoSort`, `newBadgeDays`, `subtitleSize`, `subtitleColor`, `subtitleEdge`, `preferredAudioLang`,
 `preferredSubtitleLang`, `autoPip`, `unlockMode`, `seekWhileDragging`, `longPressSpeed`.
 Wrap in a typed `SettingsRepository` exposing `Flow<Settings>`; never read DataStore in Composables directly.

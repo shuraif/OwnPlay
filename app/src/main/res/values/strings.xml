@@ -15,6 +15,9 @@
     <string name="action_clear">Clear</string>
     <string name="action_view_list">Switch to list view</string>
     <string name="action_view_grid">Switch to grid view</string>
+    <string name="action_folder_hierarchy_tree">Switch to tree folder hierarchy</string>
+    <string name="action_folder_hierarchy_flat">Switch to flat folder hierarchy</string>
+    <string name="folder_hierarchy_root">Folders</string>
     <string name="badge_new">NEW</string>
     <string name="cd_folder">Folder</string>
     <string name="cd_folder_camera">Camera folder</string>

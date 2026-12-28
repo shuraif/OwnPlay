@@ -8,6 +8,7 @@ import com.ei.ownplayer.data.settings.AfterVideoEnds
 import com.ei.ownplayer.data.settings.AspectButton
 import com.ei.ownplayer.data.settings.DecoderMode
 import com.ei.ownplayer.data.settings.LibraryViewMode
+import com.ei.ownplayer.data.settings.FolderHierarchyMode
 import com.ei.ownplayer.data.settings.Settings
 import com.ei.ownplayer.data.settings.ThemeChoice
 import com.ei.ownplayer.data.settings.TimeDisplay
@@ -50,6 +51,23 @@ class SettingsMappingTest {
         assertEquals(LibraryViewMode.LIST, s.libraryViewMode)
         assertEquals(LibraryViewMode.LIST, mutablePreferencesOf().toSettings().folderViewMode)
         assertEquals(LibraryViewMode.LIST, mutablePreferencesOf(stringPreferencesKey("folderViewMode") to "HOLOGRAM").toSettings().folderViewMode)
+    }
+
+    @Test fun `folder hierarchy mode is persisted independently of layout mode`() {
+        val prefs = mutablePreferencesOf(
+            stringPreferencesKey("folderViewMode") to "GRID",
+            stringPreferencesKey("folderHierarchyMode") to "TREE",
+            stringPreferencesKey("libraryViewMode") to "LIST",
+        )
+        val settings = prefs.toSettings()
+        assertEquals(LibraryViewMode.GRID, settings.folderViewMode)
+        assertEquals(FolderHierarchyMode.TREE, settings.folderHierarchyMode)
+        assertEquals(LibraryViewMode.LIST, settings.libraryViewMode)
+        assertEquals(FolderHierarchyMode.FLAT, mutablePreferencesOf().toSettings().folderHierarchyMode)
+        assertEquals(
+            FolderHierarchyMode.FLAT,
+            mutablePreferencesOf(stringPreferencesKey("folderHierarchyMode") to "BRANCHES").toSettings().folderHierarchyMode,
+        )
     }
 
     @Test fun `when a video ends defaults to playing the next one and survives a round trip`() {
