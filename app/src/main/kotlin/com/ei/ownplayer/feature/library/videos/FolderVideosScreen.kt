@@ -36,6 +36,7 @@ import com.ei.ownplayer.feature.library.components.SelectionBottomBar
 import com.ei.ownplayer.feature.library.components.SelectionTopBar
 import com.ei.ownplayer.feature.library.components.VideoActionsHost
 import com.ei.ownplayer.feature.library.components.VideoCollection
+import com.ei.ownplayer.feature.library.components.icon
 import com.ei.ownplayer.feature.library.components.labelRes
 import com.ei.ownplayer.ui.components.BlackScaffold
 import com.ei.ownplayer.ui.components.BlackTopBar
@@ -187,10 +188,10 @@ fun FolderVideosScreen(
             selected = state.sort.field,
             direction = state.sort.direction,
             label = { stringResource(it.labelRes()) },
+            icon = { it.icon() },
             defaultDirection = { it.defaultDirection },
             onSelect = { field, direction ->
                 onAction(FolderVideosAction.SortChanged(VideoSort(field, direction)))
-                showSort = false
             },
             onDismiss = { showSort = false },
         )
