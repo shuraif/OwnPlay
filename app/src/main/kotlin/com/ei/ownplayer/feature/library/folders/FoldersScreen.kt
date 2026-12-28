@@ -23,14 +23,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,29 +48,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ei.ownplayer.R
+import com.ei.ownplayer.core.common.SizeFormat
 import com.ei.ownplayer.data.settings.FolderHierarchyMode
 import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.domain.model.FolderKindPolicy
 import com.ei.ownplayer.domain.model.FolderSelection
 import com.ei.ownplayer.domain.model.FolderSort
-import com.ei.ownplayer.domain.model.FolderSortField
+import com.ei.ownplayer.domain.model.FolderTreeEntry
 import com.ei.ownplayer.domain.model.FolderTreeNode
 import com.ei.ownplayer.domain.model.VideoFolder
+import com.ei.ownplayer.domain.model.VideoItem
+import com.ei.ownplayer.domain.usecase.sortTreeEntries
 import com.ei.ownplayer.feature.library.components.FolderGridCell
 import com.ei.ownplayer.feature.library.components.FolderIcon
 import com.ei.ownplayer.feature.library.components.FolderRow
 import com.ei.ownplayer.feature.library.components.SelectionBarSlot
 import com.ei.ownplayer.feature.library.components.SelectionTopBar
-import com.ei.ownplayer.feature.library.components.SortSheet
+import com.ei.ownplayer.feature.library.components.VideoGridCell
+import com.ei.ownplayer.feature.library.components.VideoRow
 import com.ei.ownplayer.feature.library.components.ViewModeTransition
 import com.ei.ownplayer.feature.library.components.description
-import com.ei.ownplayer.feature.library.components.labelRes
 import com.ei.ownplayer.feature.library.components.sharedInViewSwitch
 import com.ei.ownplayer.ui.components.BlackScaffold
 import com.ei.ownplayer.ui.components.BlackTopBar
@@ -85,6 +87,7 @@ import com.ei.ownplayer.ui.theme.OnBlackMuted
 @Composable
 fun FoldersRoute(
     onOpenFolder: (id: Long, name: String) -> Unit,
+    onPlay: (VideoItem) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: FoldersViewModel = hiltViewModel(),
@@ -98,6 +101,7 @@ fun FoldersRoute(
         onAction = viewModel::onAction,
         onSelection = viewModel.actions::onAction,
         onOpenFolder = onOpenFolder,
+        onPlay = onPlay,
         onOpenSearch = onOpenSearch,
         onOpenSettings = onOpenSettings,
         snackbar = snackbar,
@@ -117,13 +121,14 @@ fun FoldersScreen(
     state: FoldersUiState,
     onAction: (FoldersAction) -> Unit,
     onOpenFolder: (id: Long, name: String) -> Unit,
+    onPlay: (VideoItem) -> Unit = {},
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     selection: FolderSelection = FolderSelection(),
     onSelection: (FolderActionsAction) -> Unit = {},
     snackbar: SnackbarHostState? = null,
 ) {
-    var showSort by rememberSaveable { mutableStateOf(false) }
+    var showViewAndSort by rememberSaveable { mutableStateOf(false) }
     var currentTreePath by rememberSaveable { mutableStateOf("") }
     val isTree = state.hierarchyMode == FolderHierarchyMode.TREE
     val currentTreeNode = findTreeNode(state.folderTree, currentTreePath)
@@ -165,24 +170,8 @@ fun FoldersScreen(
                     IconButton(onClick = onOpenSearch) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
                     }
-                    IconButton(onClick = { onAction(FoldersAction.ToggleViewMode) }) {
-                        val isGrid = state.viewMode == LibraryViewMode.GRID
-                        Icon(
-                            imageVector = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
-                            contentDescription = stringResource(if (isGrid) R.string.action_view_list else R.string.action_view_grid),
-                        )
-                    }
-                    IconButton(onClick = { onAction(FoldersAction.ToggleHierarchyMode) }) {
-                        Icon(
-                            imageVector = Icons.Filled.AccountTree,
-                            contentDescription = stringResource(
-                                if (isTree) R.string.action_folder_hierarchy_flat else R.string.action_folder_hierarchy_tree,
-                            ),
-                            tint = if (isTree) Accent else OnBlack,
-                        )
-                    }
-                    IconButton(onClick = { showSort = true }) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
+                    IconButton(onClick = { showViewAndSort = true }) {
+                        Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.action_view_and_sort))
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.action_settings))
@@ -210,12 +199,18 @@ fun FoldersScreen(
                                 roots = state.folderTree,
                                 currentNode = currentTreeNode,
                                 currentPath = currentTreePath,
+                                sort = state.sort,
                                 isGrid = mode == LibraryViewMode.GRID,
                                 selection = selection,
+                                videosByFolderId = state.videosByFolderId,
+                                newVideoIds = state.newVideoIds,
                                 onNavigate = { currentTreePath = it },
                                 onSelectFolder = { folder ->
                                     if (selection.isActive) onSelection(FolderActionsAction.Toggle(folder))
                                     else onOpenFolder(folder.id, folder.name)
+                                },
+                                onPlayVideo = { video ->
+                                    if (!selection.isActive) onPlay(video)
                                 },
                                 onLongPress = { onSelection(FolderActionsAction.LongPress(it)) },
                             )
@@ -257,18 +252,15 @@ fun FoldersScreen(
         }
     }
 
-    if (showSort) {
-        SortSheet(
-            fields = FolderSortField.entries,
-            selected = state.sort.field,
-            direction = state.sort.direction,
-            label = { stringResource(it.labelRes()) },
-            defaultDirection = { it.defaultDirection },
-            onSelect = { field, direction ->
-                onAction(FoldersAction.SortChanged(FolderSort(field, direction)))
-                showSort = false
-            },
-            onDismiss = { showSort = false },
+    if (showViewAndSort) {
+        ViewAndSortSheet(
+            viewMode = state.viewMode,
+            hierarchyMode = state.hierarchyMode,
+            sort = state.sort,
+            onViewModeChange = { onAction(FoldersAction.ViewModeChanged(it)) },
+            onHierarchyModeChange = { onAction(FoldersAction.HierarchyModeChanged(it)) },
+            onSortChange = { onAction(FoldersAction.SortChanged(it)) },
+            onDismiss = { showViewAndSort = false },
         )
     }
 }
@@ -278,60 +270,101 @@ private fun FolderTreeBrowser(
     roots: List<FolderTreeNode>,
     currentNode: FolderTreeNode?,
     currentPath: String,
+    sort: FolderSort,
     isGrid: Boolean,
     selection: FolderSelection,
+    videosByFolderId: Map<Long, List<VideoItem>>,
+    newVideoIds: Set<Long>,
     onNavigate: (String) -> Unit,
     onSelectFolder: (VideoFolder) -> Unit,
+    onPlayVideo: (VideoItem) -> Unit,
     onLongPress: (VideoFolder) -> Unit,
 ) {
     val chain = remember(roots, currentPath) { findTreeChain(roots, currentPath) }
+    val entries = remember(roots, currentNode, videosByFolderId, sort) {
+        val childFolders = currentNode?.children ?: roots
+        val directVideos = currentNode?.directFolders.orEmpty().flatMap { videosByFolderId[it.id].orEmpty() }
+        sortTreeEntries(childFolders, directVideos, sort)
+    }
     Column(Modifier.fillMaxSize()) {
         if (chain.isNotEmpty()) FolderBreadcrumbs(chain, onNavigate)
         if (isGrid) {
             LazyVerticalGrid(columns = FolderGridColumns, modifier = Modifier.fillMaxSize()) {
-                currentNode?.directFolders?.let { direct ->
-                    gridItems(direct, key = { "folder-${it.id}" }, contentType = { "folder" }) { folder ->
-                        FolderGridCell(
-                            folder,
-                            onClick = { onSelectFolder(folder) },
-                            onLongClick = { onLongPress(folder) },
-                            selected = if (selection.isActive) folder.id in selection else null,
-                            modifier = Modifier.animateItem(),
-                        )
+                gridItems(
+                    entries,
+                    key = { entry ->
+                        when (entry) {
+                            is FolderTreeEntry.Folder -> "tree-${entry.node.path}"
+                            is FolderTreeEntry.Video -> "video-${entry.item.id}"
+                        }
+                    },
+                    contentType = { entry ->
+                        when (entry) {
+                            is FolderTreeEntry.Folder -> "tree-folder"
+                            is FolderTreeEntry.Video -> "video"
+                        }
+                    },
+                ) { entry ->
+                    when (entry) {
+                        is FolderTreeEntry.Folder -> {
+                            val node = entry.node
+                            val leafFolder = node.directFolders.singleOrNull()?.takeIf { node.children.isEmpty() }
+                            FolderTreeCell(
+                                node = node,
+                                onClick = { if (leafFolder != null) onSelectFolder(leafFolder) else onNavigate(node.path) },
+                                onLongClick = leafFolder?.let { folder -> ({ onLongPress(folder) }) },
+                                selected = leafFolder?.takeIf { selection.isActive }?.let { it.id in selection },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                        is FolderTreeEntry.Video -> {
+                            VideoGridCell(
+                                video = entry.item,
+                                isNew = entry.item.id in newVideoIds,
+                                onClick = { onPlayVideo(entry.item) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
                     }
-                }
-                gridItems(currentNode?.children ?: roots, key = { "tree-${it.path}" }, contentType = { "tree-folder" }) { node ->
-                    val leafFolder = node.directFolders.singleOrNull()?.takeIf { node.children.isEmpty() }
-                    FolderTreeCell(
-                        node = node,
-                        onClick = { if (leafFolder != null) onSelectFolder(leafFolder) else onNavigate(node.path) },
-                        onLongClick = leafFolder?.let { folder -> ({ onLongPress(folder) }) },
-                        selected = leafFolder?.takeIf { selection.isActive }?.let { it.id in selection },
-                        modifier = Modifier.animateItem(),
-                    )
                 }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
-                currentNode?.directFolders?.let { direct ->
-                    items(direct, key = { "folder-${it.id}" }, contentType = { "folder" }) { folder ->
-                        FolderRow(
-                            folder,
-                            onClick = { onSelectFolder(folder) },
-                            onLongClick = { onLongPress(folder) },
-                            selected = if (selection.isActive) folder.id in selection else null,
-                            modifier = Modifier.animateItem(),
-                        )
+                items(
+                    entries,
+                    key = { entry ->
+                        when (entry) {
+                            is FolderTreeEntry.Folder -> "tree-${entry.node.path}"
+                            is FolderTreeEntry.Video -> "video-${entry.item.id}"
+                        }
+                    },
+                    contentType = { entry ->
+                        when (entry) {
+                            is FolderTreeEntry.Folder -> "tree-folder"
+                            is FolderTreeEntry.Video -> "video"
+                        }
+                    },
+                ) { entry ->
+                    when (entry) {
+                        is FolderTreeEntry.Folder -> {
+                            val node = entry.node
+                            val leafFolder = node.directFolders.singleOrNull()?.takeIf { node.children.isEmpty() }
+                            FolderTreeRow(
+                                node = node,
+                                onClick = { if (leafFolder != null) onSelectFolder(leafFolder) else onNavigate(node.path) },
+                                onLongClick = leafFolder?.let { folder -> ({ onLongPress(folder) }) },
+                                selected = leafFolder?.takeIf { selection.isActive }?.let { it.id in selection },
+                            )
+                        }
+                        is FolderTreeEntry.Video -> {
+                            VideoRow(
+                                video = entry.item,
+                                isNew = entry.item.id in newVideoIds,
+                                onClick = { onPlayVideo(entry.item) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
                     }
-                }
-                items(currentNode?.children ?: roots, key = { "tree-${it.path}" }, contentType = { "tree-folder" }) { node ->
-                    val leafFolder = node.directFolders.singleOrNull()?.takeIf { node.children.isEmpty() }
-                    FolderTreeRow(
-                        node = node,
-                        onClick = { if (leafFolder != null) onSelectFolder(leafFolder) else onNavigate(node.path) },
-                        onLongClick = leafFolder?.let { folder -> ({ onLongPress(folder) }) },
-                        selected = leafFolder?.takeIf { selection.isActive }?.let { it.id in selection },
-                    )
                 }
             }
         }
@@ -400,7 +433,11 @@ private fun FolderTreeRow(
             )
             Text(node.path, style = MaterialTheme.typography.bodySmall, color = OnBlackMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                pluralStringResource(R.plurals.video_count, node.videoCount, node.videoCount),
+                stringResource(
+                    R.string.meta_separator,
+                    pluralStringResource(R.plurals.video_count, node.videoCount, node.videoCount),
+                    SizeFormat.bytes(node.totalSizeBytes),
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = OnBlackMuted,
             )
@@ -453,6 +490,13 @@ private fun FolderTreeCell(
             pluralStringResource(R.plurals.video_count, node.videoCount, node.videoCount),
             style = MaterialTheme.typography.bodySmall,
             color = OnBlackMuted,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            SizeFormat.bytes(node.totalSizeBytes),
+            style = MaterialTheme.typography.bodySmall,
+            color = OnBlackMuted,
+            textAlign = TextAlign.Center,
         )
         if (selected != null) {
             Icon(

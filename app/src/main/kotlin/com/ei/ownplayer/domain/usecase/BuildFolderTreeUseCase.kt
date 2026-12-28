@@ -2,9 +2,11 @@ package com.ei.ownplayer.domain.usecase
 
 import com.ei.ownplayer.domain.model.FolderSort
 import com.ei.ownplayer.domain.model.FolderSortField
+import com.ei.ownplayer.domain.model.FolderTreeEntry
 import com.ei.ownplayer.domain.model.FolderTreeNode
 import com.ei.ownplayer.domain.model.SortDirection
 import com.ei.ownplayer.domain.model.VideoFolder
+import com.ei.ownplayer.domain.model.VideoItem
 import java.text.Collator
 import javax.inject.Inject
 
@@ -77,4 +79,29 @@ class BuildFolderTreeUseCase @Inject constructor() {
         val children = linkedMapOf<String, MutableNode>()
         val directFolders = mutableListOf<VideoFolder>()
     }
+}
+
+/**
+ * Merges and sorts subfolders and direct video files together using the active [FolderSort],
+ * so files and folders are interleaved according to the selected criterion and direction.
+ */
+fun sortTreeEntries(
+    folders: List<FolderTreeNode>,
+    videos: List<VideoItem>,
+    sort: FolderSort,
+): List<FolderTreeEntry> {
+    if (videos.isEmpty()) return folders.map(FolderTreeEntry::Folder)
+    val collator = nameCollator()
+    val byName = Comparator<FolderTreeEntry> { a, b -> collator.compare(a.name, b.name) }
+    val base = when (sort.field) {
+        FolderSortField.NAME -> byName
+        FolderSortField.DATE_ADDED -> compareBy<FolderTreeEntry> { it.dateAddedSec }.then(byName)
+        FolderSortField.VIDEO_COUNT -> compareBy<FolderTreeEntry> { it.videoCount }.then(byName)
+        FolderSortField.TOTAL_SIZE -> compareBy<FolderTreeEntry> { it.totalSizeBytes }.then(byName)
+    }
+    val comparator = if (sort.direction == SortDirection.ASC) base else base.reversed()
+    return buildList(folders.size + videos.size) {
+        folders.forEach { add(FolderTreeEntry.Folder(it)) }
+        videos.forEach { add(FolderTreeEntry.Video(it)) }
+    }.sortedWith(comparator)
 }

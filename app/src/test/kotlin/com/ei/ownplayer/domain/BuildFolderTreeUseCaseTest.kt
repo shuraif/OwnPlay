@@ -6,6 +6,7 @@ import com.ei.ownplayer.domain.model.FolderTreeNode
 import com.ei.ownplayer.domain.model.SortDirection
 import com.ei.ownplayer.domain.model.VideoFolder
 import com.ei.ownplayer.domain.usecase.BuildFolderTreeUseCase
+import com.ei.ownplayer.domain.usecase.sortTreeEntries
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,6 +64,44 @@ class BuildFolderTreeUseCaseTest {
         )
 
         assertEquals(listOf("Large", "Small"), tree.map(FolderTreeNode::name))
+    }
+
+    @Test
+    fun `sortTreeEntries interleaves subfolders and direct videos by active sort`() {
+        val folders = listOf(
+            FolderTreeNode(
+                name = "Anime",
+                path = "Movies/Anime/",
+                directFolders = emptyList(),
+                children = emptyList(),
+                videoCount = 3,
+                newCount = 0,
+                totalSizeBytes = 300,
+                newestDateAddedSec = 100,
+            ),
+            FolderTreeNode(
+                name = "Comedy",
+                path = "Movies/Comedy/",
+                directFolders = emptyList(),
+                children = emptyList(),
+                videoCount = 2,
+                newCount = 0,
+                totalSizeBytes = 150,
+                newestDateAddedSec = 300,
+            ),
+        )
+        val videos = listOf(
+            video(id = 10, name = "Bambi.mp4", size = 200, added = 200),
+        )
+
+        val byNameAsc = sortTreeEntries(folders, videos, FolderSort(FolderSortField.NAME, SortDirection.ASC))
+        assertEquals(listOf("Anime", "Bambi.mp4", "Comedy"), byNameAsc.map { it.name })
+
+        val byDateDesc = sortTreeEntries(folders, videos, FolderSort(FolderSortField.DATE_ADDED, SortDirection.DESC))
+        assertEquals(listOf("Comedy", "Bambi.mp4", "Anime"), byDateDesc.map { it.name })
+
+        val bySizeDesc = sortTreeEntries(folders, videos, FolderSort(FolderSortField.TOTAL_SIZE, SortDirection.DESC))
+        assertEquals(listOf("Anime", "Bambi.mp4", "Comedy"), bySizeDesc.map { it.name })
     }
 
     private fun folder(id: Long, path: String, count: Int, size: Long) = VideoFolder(

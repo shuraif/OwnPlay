@@ -12,6 +12,7 @@
     <string name="action_back">Back</string>
     <string name="action_search">Search</string>
     <string name="action_sort">Sort</string>
+    <string name="action_view_and_sort">View and sort</string>
     <string name="action_clear">Clear</string>
     <string name="action_view_list">Switch to list view</string>
     <string name="action_view_grid">Switch to grid view</string>
@@ -49,6 +50,16 @@
     <string name="action_close_search">Close search</string>
 
     <!-- Sorting -->
+    <string name="view_and_sort_title">View &amp; sort</string>
+    <string name="view_sort_layout">Layout</string>
+    <string name="view_sort_layout_list">List</string>
+    <string name="view_sort_layout_grid">Grid</string>
+    <string name="view_sort_hierarchy">View mode</string>
+    <string name="view_sort_hierarchy_flat">Flat</string>
+    <string name="view_sort_hierarchy_tree">Tree</string>
+    <string name="sort_order">Order</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
     <string name="sort_title">Sort by</string>
     <string name="sort_name">Name</string>
     <string name="sort_date_added">Date added</string>

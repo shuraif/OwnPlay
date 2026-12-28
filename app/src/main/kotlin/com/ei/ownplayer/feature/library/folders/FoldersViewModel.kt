@@ -5,14 +5,16 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.ei.ownplayer.core.common.Clock
 import com.ei.ownplayer.data.settings.FolderHierarchyMode
-import com.ei.ownplayer.data.settings.LibraryViewMode
 import com.ei.ownplayer.data.settings.SettingsRepository
 import com.ei.ownplayer.data.media.MediaFileActions
+import com.ei.ownplayer.domain.model.NewVideoPolicy
+import com.ei.ownplayer.domain.model.VideoItem
 import com.ei.ownplayer.domain.repository.ProgressRepository
 import com.ei.ownplayer.domain.usecase.BuildFolderTreeUseCase
 import com.ei.ownplayer.domain.usecase.GetFoldersUseCase
 import com.ei.ownplayer.domain.usecase.ObserveLibraryUseCase
 import com.ei.ownplayer.domain.usecase.RefreshLibraryUseCase
+import com.ei.ownplayer.domain.usecase.videoComparator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +41,20 @@ class FoldersViewModel @Inject constructor(
 
     val state: StateFlow<FoldersUiState> =
         combine(library, settings.settings, refreshing) { videos, prefs, isRefreshing ->
-            val folders = getFolders(videos, clock.nowSec(), prefs.newBadgeDays, prefs.folderSort)
+            val now = clock.nowSec()
+            val folders = getFolders(videos, now, prefs.newBadgeDays, prefs.folderSort)
+            val isTree = prefs.folderHierarchyMode == FolderHierarchyMode.TREE
+            val comparator = videoComparator(prefs.videoSort)
+            val videosByFolderId = if (isTree) {
+                videos.groupBy(VideoItem::folderId).mapValues { (_, list) -> list.sortedWith(comparator) }
+            } else {
+                emptyMap()
+            }
+            val newVideoIds = if (isTree) {
+                videos.filter { NewVideoPolicy.isNew(it, now, prefs.newBadgeDays) }.map { it.id }.toSet()
+            } else {
+                emptySet()
+            }
             FoldersUiState(
                 isLoading = false,
                 isRefreshing = isRefreshing,
@@ -48,6 +63,8 @@ class FoldersViewModel @Inject constructor(
                 viewMode = prefs.folderViewMode,
                 hierarchyMode = prefs.folderHierarchyMode,
                 folderTree = buildFolderTree(folders, prefs.folderSort),
+                videosByFolderId = videosByFolderId,
+                newVideoIds = newVideoIds,
                 selectionBarHintSeen = prefs.selectionBarHintSeen,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
@@ -71,18 +88,8 @@ class FoldersViewModel @Inject constructor(
                 }
             }
             is FoldersAction.SortChanged -> viewModelScope.launch { settings.setFolderSort(action.sort) }
-            FoldersAction.ToggleViewMode -> viewModelScope.launch {
-                val next = if (state.value.viewMode == LibraryViewMode.LIST) LibraryViewMode.GRID else LibraryViewMode.LIST
-                settings.setFolderViewMode(next)
-            }
-            FoldersAction.ToggleHierarchyMode -> viewModelScope.launch {
-                val next = if (state.value.hierarchyMode == FolderHierarchyMode.FLAT) {
-                    FolderHierarchyMode.TREE
-                } else {
-                    FolderHierarchyMode.FLAT
-                }
-                settings.setFolderHierarchyMode(next)
-            }
+            is FoldersAction.ViewModeChanged -> viewModelScope.launch { settings.setFolderViewMode(action.mode) }
+            is FoldersAction.HierarchyModeChanged -> viewModelScope.launch { settings.setFolderHierarchyMode(action.mode) }
             FoldersAction.SelectionBarHintSeen -> viewModelScope.launch { settings.setSelectionBarHintSeen(true) }
         }
     }
