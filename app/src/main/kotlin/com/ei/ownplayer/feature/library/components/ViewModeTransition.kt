@@ -9,6 +9,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -53,7 +55,8 @@ internal fun Modifier.sharedInViewSwitch(key: Any): Modifier {
  * Switches between the list and the grid when [viewMode] changes. The overload with [transitionKey] also animates
  * changes to another part of the presented mode (such as Flat/Tree hierarchy). Elements marked with
  * [sharedInViewSwitch] (a folder's icon, a video's thumbnail and each one's title) move and resize between states.
- * The rest of each row or cell fades.
+ * The rest of each row or cell fades. When [transitionKey] changes, unmatched folders also slide and fade as the
+ * browser switches between different hierarchies.
  *
  * Like every Compose animation it follows the system animation scale, so it is skipped when animations are off.
  * Scroll position is not carried between the two layouts.
@@ -79,7 +82,18 @@ fun <T> ViewModeTransition(
     SharedTransitionLayout(modifier) {
         AnimatedContent(
             targetState = ViewModeTransitionTarget(viewMode, transitionKey),
-            transitionSpec = { fadeIn(tween(FADE_IN_MS)).togetherWith(fadeOut(tween(FADE_OUT_MS))) },
+            transitionSpec = {
+                if (initialState.transitionKey != targetState.transitionKey) {
+                    (fadeIn(tween(FADE_IN_MS)) +
+                        slideInVertically(tween(FADE_IN_MS)) { height -> height / 12 })
+                        .togetherWith(
+                            fadeOut(tween(FADE_OUT_MS)) +
+                                slideOutVertically(tween(FADE_OUT_MS)) { height -> -height / 12 },
+                        )
+                } else {
+                    fadeIn(tween(FADE_IN_MS)).togetherWith(fadeOut(tween(FADE_OUT_MS)))
+                }
+            },
             label = "viewMode",
         ) { target ->
             androidx.compose.runtime.CompositionLocalProvider(
