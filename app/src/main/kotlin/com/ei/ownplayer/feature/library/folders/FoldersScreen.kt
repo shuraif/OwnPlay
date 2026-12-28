@@ -1,5 +1,6 @@
 package com.ei.ownplayer.feature.library.folders
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -128,6 +129,11 @@ fun FoldersScreen(
 
     LaunchedEffect(state.folderTree, currentTreePath, isTree) {
         if (isTree && currentTreePath.isNotEmpty() && currentTreeNode == null) currentTreePath = ""
+    }
+
+    BackHandler(enabled = isTree && currentTreePath.isNotEmpty() && !selection.isActive) {
+        val parent = currentTreePath.trimEnd('/').substringBeforeLast('/', missingDelimiterValue = "")
+        currentTreePath = if (parent.isEmpty()) "" else "$parent/"
     }
 
     BlackScaffold(
