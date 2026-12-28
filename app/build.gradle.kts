@@ -25,8 +25,8 @@ android {
         applicationId = "com.ei.ownplayer"
         minSdk = 31
         targetSdk = 36
-        versionCode = 27
-        versionName = "0.1.29"
+        versionCode = 28
+        versionName = "0.1.30"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
